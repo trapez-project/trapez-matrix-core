@@ -33,6 +33,11 @@ updates:
       # the client upgrades it deliberately with its whole suite as the check.
       - dependency-name: matrix-js-sdk
         update-types: [version-update:semver-major]
+      # These types describe a Node version. Taking 26 while every container
+      # and every CI runner here is on Node 22 would let code compile that
+      # cannot run. They move when the runtime moves, not before.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
