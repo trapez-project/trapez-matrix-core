@@ -28,6 +28,8 @@ code in Node, where there is no `window` to reach for.
 | `session` | Signing in, registering, signing out, and remembering who you are between visits |
 | `client` | Building a client, listening to the server, and deciding what each thing means |
 | `policy` | What a three-state administrator switch — on, off, the person decides — comes to for one person |
+| `search` | Finding a message, through the homeserver or through what is already loaded |
+| `notifications` | Mentions, what is worth announcing and what it should say, and muting a room |
 
 Types for all of it come from the same package.
 

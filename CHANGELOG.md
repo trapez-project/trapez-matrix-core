@@ -15,6 +15,34 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **`search`: finding a message.** `searchMessages` goes through the
+  homeserver's own `/search`, filtered by room and by sender, and hands back
+  plain hits with the sender's display name already filled in. Which search
+  runs is an argument rather than a decision baked in: `serverSearch` today,
+  `localSearch` — the same search over the messages the client already holds —
+  for the rooms a server will not be able to read once there is encryption
+  (M3). Every outcome carries `unsearchableRoomIds`, so an answer that is
+  incomplete can say so instead of looking like "nothing found". It is empty
+  today, because nothing is encrypted yet.
+
+- **`notifications`: being told about something.** `shouldNotify` decides
+  whether an event is worth interrupting somebody for — not your own messages,
+  not an edit, not a muted room, not the room you are already looking at —
+  and `describeNotification` writes the words. Both work **without the message
+  text**, which is the shape an encrypted room needs: with no body to show,
+  the notification says "New message from Anna". That is an ordinary case
+  here, not something to be bolted on at M3.
+
+  The same module answers mentions: `mentionQueryAt` and `mentionCandidates`
+  for an autocomplete, `completeMention` for picking one, and `mentionsUser`
+  for the receiving side. `mentionsUser` believes `m.mentions` where a sender
+  wrote one and otherwise reads the written form, exactly as the homeserver's
+  own `.m.rule.contains_display_name` does — so a mention notifies today, and
+  keeps notifying once senders start writing `m.mentions`.
+
+  Muting is a room-scoped push rule that does nothing: `isRoomMuted`,
+  `mutedRoomIds`, `roomMuteRule` and `setRoomMuted`.
+
 - **The library itself**, extracted from `trapez-chat-client` where it grew up
   inside a 1025-line React context. Nine modules: `ids`, `rooms`, `members`,
   `profile`, `channels`, `membership`, `dms`, `session`, `client`, with the
