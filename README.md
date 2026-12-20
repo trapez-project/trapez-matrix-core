@@ -27,6 +27,7 @@ code in Node, where there is no `window` to reach for.
 | `dms` | Starting a conversation or a group conversation, and turning one into a channel |
 | `session` | Signing in, registering, signing out, and remembering who you are between visits |
 | `client` | Building a client, listening to the server, and deciding what each thing means |
+| `policy` | What a three-state administrator switch — on, off, the person decides — comes to for one person |
 
 Types for all of it come from the same package.
 
