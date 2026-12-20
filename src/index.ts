@@ -8,6 +8,7 @@
 
 export * from './types.js'
 export * from './ids.js'
+export * from './tags.js'
 export * from './rooms.js'
 export * from './members.js'
 export * from './profile.js'

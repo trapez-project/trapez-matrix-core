@@ -1,6 +1,7 @@
 import { EventType, Preset, Visibility } from 'matrix-js-sdk'
 import type { MatrixClient } from 'matrix-js-sdk'
 import { normalizeUserId, serverOf } from './ids.js'
+import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
 /**
  * Conversations: one to one, and in groups.
@@ -12,8 +13,7 @@ import { normalizeUserId, serverOf } from './ids.js'
  * of this lives here rather than being asked of the server.
  */
 
-const ARCHIVED_TAG = 'chat.trapez.archived'
-const GROUP_DM_MARKER = 'chat.trapez.group_dm'
+
 
 function directData(client: MatrixClient): Record<string, string[]> {
   return (client.getAccountData(EventType.Direct)?.getContent() ?? {}) as Record<
