@@ -39,4 +39,15 @@ assert.deepEqual(core.loadSession(store), session)
 core.clearSession(store)
 assert.equal(core.loadSession(store), null)
 
+// Search and notifications decide things without a server and without a
+// screen, which is exactly what the archivar will need of them.
+assert.equal(
+  core.buildSearchRequest({ term: 'quarterly' }).search_categories.room_events.search_term,
+  'quarterly',
+)
+assert.deepEqual(core.describeNotification({ roomName: 'general', senderName: 'Anna' }), {
+  title: 'general',
+  body: 'New message from Anna',
+})
+
 console.log('Node check passed: the library imports and works with no DOM in sight.')
