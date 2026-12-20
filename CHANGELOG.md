@@ -13,6 +13,16 @@ client, the archivar — not which files moved.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The lockfile claimed the wrong licence.** `package-lock.json` recorded this package
+  as `AGPL-3.0-or-later` while `package.json` and `LICENSE` say `Apache-2.0`. A lockfile
+  is a machine-readable licence statement — bills of materials and licence scanners read
+  it — and the two licences carry very different obligations, so a consumer could have
+  been told something untrue about what they were taking on. Two agents reported the
+  drift independently before anybody fixed it.
+
+
 ### Added
 
 - **`search`: finding a message.** `searchMessages` goes through the
