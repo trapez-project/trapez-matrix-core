@@ -13,6 +13,15 @@ client, the archivar — not which files moved.
 
 ## [Unreleased]
 
+### Changed
+
+- **The two ways to take a Matrix identifier apart are now one.** `localpartOf` is new
+  and `serverOf` has moved in beside it in `ids.ts`, where identifier handling belongs.
+  Both were being written out by hand at the call site — in the chat client, in six
+  places and four spellings, for the name shown next to an avatar. An identifier with a
+  port in its server name was parsed correctly in some of them and not in others, which
+  is the kind of difference nobody finds by reading.
+
 ### Fixed
 
 - **The lockfile claimed the wrong licence.** `package-lock.json` recorded this package

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeUserId } from './ids.js'
+import { localpartOf, normalizeUserId, serverOf } from './ids.js'
 
 describe('normalizeUserId', () => {
   it('turns a bare name into a user id on the given server', () => {
@@ -32,5 +32,42 @@ describe('normalizeUserId', () => {
     // "@alice" typed in a hurry. Reading it as a full id would produce
     // "@alice" with no server at all.
     expect(normalizeUserId('@alice', 'example.org')).toBe('@@alice:example.org')
+  })
+})
+
+describe('localpartOf', () => {
+  it('gives the name without the sigil or the server', () => {
+    expect(localpartOf('@alice:example.org')).toBe('alice')
+  })
+
+  it('works for a room alias, which carries a different sigil', () => {
+    expect(localpartOf('#general:example.org')).toBe('general')
+  })
+
+  it('keeps a colon in the server name out of it', () => {
+    // A homeserver on a port: the first colon ends the localpart, the rest
+    // belongs to the server.
+    expect(localpartOf('@alice:example.org:8448')).toBe('alice')
+  })
+
+  it('is unbothered by something that is not an id at all', () => {
+    // It is handed display names and half-typed input, and a name on screen
+    // is not the place to throw.
+    expect(localpartOf('alice')).toBe('alice')
+    expect(localpartOf('')).toBe('')
+  })
+})
+
+describe('serverOf', () => {
+  it('gives the server a user is on', () => {
+    expect(serverOf('@alice:example.org')).toBe('example.org')
+  })
+
+  it('keeps the port with the server', () => {
+    expect(serverOf('@alice:example.org:8448')).toBe('example.org:8448')
+  })
+
+  it('answers with nothing when there is no server to name', () => {
+    expect(serverOf('alice')).toBe('')
   })
 })
