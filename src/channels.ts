@@ -2,6 +2,7 @@ import { Preset, Visibility } from 'matrix-js-sdk'
 import type { MatrixClient } from 'matrix-js-sdk'
 import type { PublicRoom } from './types.js'
 import { getDmRoomIds } from './rooms.js'
+import { GROUP_DM_MARKER } from './tags.js'
 
 /**
  * Making channels and finding them.
@@ -95,7 +96,7 @@ export async function listPublicRooms(client: MatrixClient): Promise<PublicRoom[
   })
 
   for (const room of client.getRooms()) {
-    const hasGroupDmMarker = !!room.currentState.getStateEvents('chat.trapez.group_dm', '')
+    const hasGroupDmMarker = !!room.currentState.getStateEvents(GROUP_DM_MARKER, '')
     const hasExplicitName = !!room.currentState
       .getStateEvents('m.room.name', '')
       ?.getContent()?.name

@@ -2,6 +2,7 @@ import { ClientEvent, createClient, RoomEvent, SyncState } from 'matrix-js-sdk'
 import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk'
 import { acceptInvite, describeInvite, type PendingInvite } from './membership.js'
 import type { Session } from './session.js'
+import { ARCHIVED_TAG } from './tags.js'
 
 /**
  * Starting a client and answering what the server pushes at it.
@@ -12,8 +13,7 @@ import type { Session } from './session.js'
  * handlers in Node and does something else with them.
  */
 
-/** The tag a conversation is hidden under instead of being left. */
-export const ARCHIVED_TAG = 'chat.trapez.archived'
+export { ARCHIVED_TAG } from './tags.js'
 
 /**
  * Whether a message should bring a hidden conversation back into the list.

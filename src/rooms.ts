@@ -1,6 +1,7 @@
 import { EventType } from 'matrix-js-sdk'
 import type { MatrixClient, Room } from 'matrix-js-sdk'
 import type { MatrixRoom } from './types.js'
+import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
 /**
  * Rooms, and which of them are conversations.
@@ -82,13 +83,13 @@ export function sortRooms(client: MatrixClient): SortedRooms {
     joined
       .filter(
         (r) =>
-          !!r.currentState.getStateEvents('chat.trapez.group_dm', '') &&
+          !!r.currentState.getStateEvents(GROUP_DM_MARKER, '') &&
           !r.currentState.getStateEvents('m.room.name', '')?.getContent()?.name,
       )
       .map((r) => r.roomId),
   )
 
-  const visible = (r: Room) => !r.tags?.['chat.trapez.archived']
+  const visible = (r: Room) => !r.tags?.[ARCHIVED_TAG]
 
   return {
     spaces: joined.filter((r) => r.isSpaceRoom()).map(mapRoom),

@@ -1,6 +1,7 @@
 import { EventType } from 'matrix-js-sdk'
 import type { MatrixClient, Room } from 'matrix-js-sdk'
 import { normalizeUserId } from './ids.js'
+import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
 /**
  * Joining, leaving and inviting.
@@ -39,12 +40,12 @@ export async function leaveOrArchive(
     string,
     string[]
   >
-  const isGroupDm = !!room.currentState.getStateEvents('chat.trapez.group_dm', '')
+  const isGroupDm = !!room.currentState.getStateEvents(GROUP_DM_MARKER, '')
   const isOneToOneDm =
     !isGroupDm && Object.values(direct).some((ids) => ids.includes(roomId))
 
   if (isOneToOneDm || isGroupDm) {
-    await client.setRoomTag(roomId, 'chat.trapez.archived', {})
+    await client.setRoomTag(roomId, ARCHIVED_TAG, {})
     return 'archived'
   }
 

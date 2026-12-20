@@ -15,6 +15,17 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **The two identifiers Trapez invented now live in one file.** `chat.trapez.archived`
+  and `chat.trapez.group_dm` were written out as bare strings in eight places across
+  five modules, with `ARCHIVED_TAG` declared twice — once exported, once privately
+  rebuilt. They are `src/tags.ts` now, and a test pins their spelling rather than
+  comparing a constant with itself.
+
+  Worth saying why this is more than tidiness: nothing on a Matrix server knows what
+  these mean. A mistyped one does not throw and does not fail a test of the behaviour
+  around it — it produces a conversation that will not hide, or a group conversation
+  filed as a channel, which is an entirely ordinary thing for a room to be.
+
 - **The two ways to take a Matrix identifier apart are now one.** `localpartOf` is new
   and `serverOf` has moved in beside it in `ids.ts`, where identifier handling belongs.
   Both were being written out by hand at the call site — in the chat client, in six
