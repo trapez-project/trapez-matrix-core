@@ -20,6 +20,18 @@ client, the archivar — not which files moved.
   `profile`, `channels`, `membership`, `dms`, `session`, `client`, with the
   types they hand back. 111 tests came with them.
 
+- **`policy`: three-state administrator switches, resolved.** Settings that
+  record when somebody read a message or was at their desk are
+  *Verhaltenskontrolle* under German works-council law, so an operator needs
+  three answers rather than two: on for everyone, off for everyone, or each
+  person decides. `resolvePolicy` turns such a switch plus that person's own
+  stored choice into three plain facts — is it on, may they change it, is it
+  shown at all. An unrecognised mode resolves to off and hidden: a typo in a
+  hand-edited `config.json` must not leave a deployment sending receipts it
+  believes it switched off. The client uses it for read receipts and presence;
+  the archivar will face the same question, and one implementation of a
+  compliance rule is one chance to get it wrong rather than two.
+
 - **The boundary is checked three ways**, because a rule that is only written
   down is a rule that erodes: the compiler has no DOM library configured, ESLint
   refuses imports of React and uses of `window`, `document` and `localStorage`,
