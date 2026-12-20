@@ -26,6 +26,14 @@ client, the archivar — not which files moved.
   and `npm run node-check` imports the built package in plain Node and calls
   into it.
 
+### Changed
+
+- **Dependabot leaves TypeScript on 6**, as the client repository does:
+  TypeScript 7 is the rewritten compiler and `typescript-eslint` cannot read
+  its API yet, so taking it would mean giving up linting. It also no longer
+  has to write changelog entries it cannot write — whoever takes a bump writes
+  that sentence.
+
 ### Known gaps
 
 - **Rendering messages is not here yet.** `toHtml` and `sanitizeHtml` need a

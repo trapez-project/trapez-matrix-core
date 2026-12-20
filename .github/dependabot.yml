@@ -1,18 +1,48 @@
 version: 2
+
+# Trapez fell eleven major versions behind on matrix-js-sdk once, because
+# nothing was watching. This file is what watches.
+
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    groups:
-      # Patch and minor together: with CI on every pull request these are
-      # safe to take in one go. Majors come one at a time, so a break has
-      # one obvious cause.
-      routine:
-        update-types: [minor, patch]
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore"
+      include: scope
+    groups:
+      # Patch and minor together: with CI on every pull request these are safe
+      # to take in one go. Majors come one at a time, so a break has one
+      # obvious cause.
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript stops at 6 across all of Trapez. 7 is the rewritten
+      # compiler, and typescript-eslint cannot read its API yet
+      # (typescript-eslint#10940). Taking 7 would mean giving up linting,
+      # which is the worse trade. The client repository made the same call.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # The consumer picks this version — it is a peer dependency here, and
+      # the client upgrades it deliberately with its whole suite as the check.
+      - dependency-name: matrix-js-sdk
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: "chore"
+    groups:
+      actions:
+        patterns: ["*"]

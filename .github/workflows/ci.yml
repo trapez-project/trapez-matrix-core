@@ -66,7 +66,10 @@ jobs:
     name: Changelog
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name == 'pull_request'
+    # Not for Dependabot: it cannot write a sentence about what a bump means
+    # for whoever uses the library. Whoever takes the bump writes that, and
+    # the rule still holds for everybody who can.
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
 
     steps:
       - name: Check out
