@@ -18,9 +18,9 @@ client, the archivar — not which files moved.
 - **The two ways to take a Matrix identifier apart are now one.** `localpartOf` is new
   and `serverOf` has moved in beside it in `ids.ts`, where identifier handling belongs.
   Both were being written out by hand at the call site — in the chat client, in six
-  places and four spellings, for the name shown next to an avatar. An identifier with a
-  port in its server name was parsed correctly in some of them and not in others, which
-  is the kind of difference nobody finds by reading.
+  places and four spellings, for the name shown next to an avatar. They agree today —
+  that was measured, not assumed. What they do not have is one place to be changed, and
+  one of the six was the body of this library's `serverOf` written out again.
 
 ### Fixed
 
