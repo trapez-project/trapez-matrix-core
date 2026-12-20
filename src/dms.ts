@@ -1,6 +1,6 @@
 import { EventType, Preset, Visibility } from 'matrix-js-sdk'
 import type { MatrixClient } from 'matrix-js-sdk'
-import { normalizeUserId } from './ids.js'
+import { normalizeUserId, serverOf } from './ids.js'
 
 /**
  * Conversations: one to one, and in groups.
@@ -20,11 +20,6 @@ function directData(client: MatrixClient): Record<string, string[]> {
     string,
     string[]
   >
-}
-
-/** The server part of a user id, which a bare name is assumed to be on. */
-export function serverOf(userId: string): string {
-  return userId.split(':').slice(1).join(':')
 }
 
 /**

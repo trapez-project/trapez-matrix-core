@@ -4,23 +4,12 @@ import {
   nameGroupDm,
   openOrCreateDm,
   openOrCreateGroupDm,
-  serverOf,
 } from './dms.js'
 import { fakeClient, fakeListedRoom } from './test/fakes.js'
 
 const ME = '@alice:example.org'
 const BOB = '@bob:example.org'
 const CAROL = '@carol:example.org'
-
-describe('serverOf', () => {
-  it('takes the server out of a user id', () => {
-    expect(serverOf('@alice:example.org')).toBe('example.org')
-  })
-
-  it('keeps a port, which is part of the server name', () => {
-    expect(serverOf('@alice:example.org:8448')).toBe('example.org:8448')
-  })
-})
 
 describe('openOrCreateDm', () => {
   it('starts a conversation when there is none', async () => {
