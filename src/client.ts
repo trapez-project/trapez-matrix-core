@@ -1,0 +1,148 @@
+import { ClientEvent, createClient, RoomEvent, SyncState } from 'matrix-js-sdk'
+import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk'
+import { acceptInvite, describeInvite, type PendingInvite } from './membership.js'
+import type { Session } from './session.js'
+
+/**
+ * Starting a client and answering what the server pushes at it.
+ *
+ * The decisions live here — when a hidden conversation comes back, which
+ * invitations are joined without asking — and the React side only hears
+ * about them. That is the split the archivar needs: it runs the same
+ * handlers in Node and does something else with them.
+ */
+
+/** The tag a conversation is hidden under instead of being left. */
+export const ARCHIVED_TAG = 'chat.trapez.archived'
+
+/**
+ * Whether a message should bring a hidden conversation back into the list.
+ *
+ * Archiving is Trapez's answer to "I don't want this in my sidebar" that
+ * doesn't lose the history: the room is tagged, not left. But a tag the
+ * other person cannot see must not swallow what they say next, so their
+ * next message unhides it. Our own messages do not — hiding a conversation
+ * and then writing in it from another client should not undo the hiding —
+ * and neither do edits and reactions, which carry a relation and would
+ * otherwise resurrect a conversation nobody said anything new in.
+ */
+export function shouldUnarchive(
+  event: MatrixEvent,
+  room: Room,
+  myUserId: string,
+): boolean {
+  return (
+    event.getType() === 'm.room.message' &&
+    !event.getContent()?.['m.relates_to']?.rel_type &&
+    event.getSender() !== myUserId &&
+    Boolean(room.tags?.[ARCHIVED_TAG])
+  )
+}
+
+/** What the caller wants to hear about. */
+export interface SessionEvents {
+  /** A sync has landed: the room list is worth reading again. */
+  synced: () => void
+  /** Somebody's presence changed. */
+  presence: (userId: string, presence: string) => void
+  /** Something happened in this room. */
+  roomActivity: (roomId: string) => void
+  /**
+   * An invitation from another homeserver, for the user to answer.
+   *
+   * Not joined for them: joining a room on a stranger's server publishes
+   * this user's presence there, and that is their decision to make.
+   */
+  federatedInvite: (invite: PendingInvite) => void
+  /**
+   * An invitation from this homeserver, already accepted — being added to a
+   * channel by a colleague is not a decision worth interrupting anyone for.
+   */
+  invitationAccepted: (roomId: string) => void
+  /** An invitation that could not be joined. */
+  invitationFailed?: (roomId: string, error: unknown) => void
+}
+
+/**
+ * Builds a client for a session, wires it up, and starts it syncing.
+ *
+ * Resolves once the first sync request is away, not once it has come back:
+ * `synced` says when there is something to show.
+ */
+export async function startSession(
+  session: Session,
+  events: SessionEvents,
+): Promise<MatrixClient> {
+  const { homeserver, userId, accessToken, deviceId } = session
+  const client = createClient({ baseUrl: homeserver, userId, accessToken, deviceId })
+
+  client.on(ClientEvent.Sync, (state) => {
+    if (state === SyncState.Prepared || state === SyncState.Syncing) events.synced()
+  })
+
+  // matrix-js-sdk re-emits UserEvent.Presence on the client, but its TypeScript
+  // event map does not include it — cast to reach it without losing the rest.
+  type PresenceHandler = (
+    event: unknown,
+    user: { userId: string; presence?: string },
+  ) => void
+  ;(client as unknown as { on: (e: string, fn: PresenceHandler) => void }).on(
+    'User.presence',
+    (_event, user) => {
+      if (!user?.userId || !user.presence) return
+      events.presence(user.userId, user.presence)
+    },
+  )
+
+  client.on(
+    RoomEvent.Timeline,
+    (event: MatrixEvent, room: Room | undefined, toStart: boolean | undefined) => {
+      if (toStart || !room) return
+      if (shouldUnarchive(event, room, userId)) {
+        client.deleteRoomTag(room.roomId, ARCHIVED_TAG).catch(() => {})
+      }
+      events.roomActivity(room.roomId)
+    },
+  )
+
+  client.on(RoomEvent.MyMembership, async (room, membership) => {
+    if (membership !== 'invite') return
+    const invite = describeInvite(room, userId)
+
+    if (invite.isFederated) {
+      events.federatedInvite(invite)
+      return
+    }
+
+    try {
+      await acceptInvite(client, invite.roomId, invite)
+      events.invitationAccepted(invite.roomId)
+    } catch (err) {
+      events.invitationFailed?.(invite.roomId, err)
+    }
+  })
+
+  await client.startClient({ initialSyncLimit: 30 })
+  return client
+}
+
+/** The user's own display name and avatar, or nulls if the server has none. */
+export async function getOwnProfile(
+  client: MatrixClient,
+  userId: string,
+): Promise<{ displayName: string | null; avatarUrl: string | null }> {
+  try {
+    const profile = (await client.getProfileInfo(userId)) as {
+      displayname?: string
+      avatar_url?: string
+    }
+    return {
+      displayName: profile.displayname ?? null,
+      avatarUrl: profile.avatar_url ?? null,
+    }
+  } catch {
+    // A user who has never set one has no profile at all, and the server says
+    // so with a 404. That is not an error worth showing anybody.
+    return { displayName: null, avatarUrl: null }
+  }
+}

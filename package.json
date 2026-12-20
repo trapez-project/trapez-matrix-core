@@ -1,0 +1,51 @@
+{
+  "name": "@trapez-project/matrix-core",
+  "version": "0.1.0",
+  "description": "Matrix logic for Trapez: rooms, members, sessions and invitations as plain functions, with no React and no browser.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trapez-project/trapez-matrix-core.git"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test": {
+      "types": "./dist/test/fakes.d.ts",
+      "default": "./dist/test/fakes.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "prepare": "npm run build",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "node-check": "node scripts/node-check.mjs",
+    "docs-check": "python3 scripts/check-docs.py"
+  },
+  "peerDependencies": {
+    "matrix-js-sdk": ">=45 <46"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.19.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "matrix-js-sdk": "^45.4.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

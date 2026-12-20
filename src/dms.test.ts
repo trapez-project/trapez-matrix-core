@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addToGroupDm,
+  nameGroupDm,
+  openOrCreateDm,
+  openOrCreateGroupDm,
+  serverOf,
+} from './dms.js'
+import { fakeClient, fakeListedRoom } from './test/fakes.js'
+
+const ME = '@alice:example.org'
+const BOB = '@bob:example.org'
+const CAROL = '@carol:example.org'
+
+describe('serverOf', () => {
+  it('takes the server out of a user id', () => {
+    expect(serverOf('@alice:example.org')).toBe('example.org')
+  })
+
+  it('keeps a port, which is part of the server name', () => {
+    expect(serverOf('@alice:example.org:8448')).toBe('example.org:8448')
+  })
+})
+
+describe('openOrCreateDm', () => {
+  it('starts a conversation when there is none', async () => {
+    const fake = fakeClient({ createdRoomId: '!new:example.org' })
+
+    expect(await openOrCreateDm(fake.client, ME, 'bob')).toBe('!new:example.org')
+    expect(fake.created[0]).toMatchObject({ invite: [BOB], is_direct: true })
+    // Recorded on this side as well, or the room would come back after a
+    // reload as a nameless channel.
+    expect(fake.accountData['m.direct']).toEqual({ [BOB]: ['!new:example.org'] })
+  })
+
+  it('reopens the existing conversation instead of starting a second one', async () => {
+    // Two rooms with the same person would split the history in half, and
+    // neither half would look wrong on its own.
+    const fake = fakeClient({
+      direct: { [BOB]: ['!existing:example.org'] },
+      rooms: { '!existing:example.org': fakeListedRoom({ roomId: '!existing:example.org' }) },
+    })
+
+    expect(await openOrCreateDm(fake.client, ME, 'bob')).toBe('!existing:example.org')
+    expect(fake.created).toEqual([])
+  })
+
+  it('brings a hidden conversation back rather than making a new one', async () => {
+    const fake = fakeClient({
+      direct: { [BOB]: ['!hidden:example.org'] },
+      rooms: {
+        '!hidden:example.org': fakeListedRoom({ roomId: '!hidden:example.org', archived: true }),
+      },
+    })
+
+    expect(await openOrCreateDm(fake.client, ME, 'bob')).toBe('!hidden:example.org')
+    expect(fake.actions).toEqual(['untag !hidden:example.org chat.trapez.archived'])
+  })
+
+  it('takes the most recent when several have accumulated', async () => {
+    const fake = fakeClient({
+      direct: { [BOB]: ['!old:example.org', '!recent:example.org'] },
+      rooms: { '!recent:example.org': fakeListedRoom({ roomId: '!recent:example.org' }) },
+    })
+
+    expect(await openOrCreateDm(fake.client, ME, 'bob')).toBe('!recent:example.org')
+  })
+
+  it('clears a left room out of m.direct and starts afresh', async () => {
+    // Older accounts carry these, from before leaving was replaced by hiding.
+    // Left alone, a dead room would be reopened for ever.
+    const fake = fakeClient({
+      direct: { [BOB]: ['!left:example.org'], [CAROL]: ['!hers:example.org'] },
+      rooms: { '!left:example.org': fakeListedRoom({ roomId: '!left:example.org', membership: 'leave' }) },
+      createdRoomId: '!fresh:example.org',
+    })
+
+    expect(await openOrCreateDm(fake.client, ME, 'bob')).toBe('!fresh:example.org')
+    expect(fake.accountData['m.direct']).toEqual({
+      [BOB]: ['!fresh:example.org'],
+      [CAROL]: ['!hers:example.org'],
+    })
+  })
+
+  it('understands a bare name and a full id alike', async () => {
+    const bare = fakeClient()
+    await openOrCreateDm(bare.client, ME, 'Bob')
+    expect(bare.created[0].invite).toEqual([BOB])
+
+    const full = fakeClient()
+    await openOrCreateDm(full.client, ME, '@zoe:other.org')
+    expect(full.created[0].invite).toEqual(['@zoe:other.org'])
+  })
+})
+
+describe('openOrCreateGroupDm', () => {
+  it('starts one, marked as a group conversation', async () => {
+    const fake = fakeClient({ createdRoomId: '!group:example.org' })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob', 'carol']))
+      .toBe('!group:example.org')
+    expect(fake.created[0].invite).toEqual([BOB, CAROL])
+    // Nothing on the server says "group conversation"; this marker is the
+    // whole of the distinction.
+    expect(fake.created[0].initial_state)
+      .toEqual([{ type: 'chat.trapez.group_dm', state_key: '', content: {} }])
+  })
+
+  it('reuses the room with exactly these people in it', async () => {
+    const fake = fakeClient({ allRooms: [fakeListedRoom({
+      roomId: '!same:example.org',
+      isGroupDm: true,
+      members: { [ME]: 'Alice', [BOB]: 'Bob', [CAROL]: 'Carol' },
+    })] })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob', 'carol']))
+      .toBe('!same:example.org')
+    expect(fake.created).toEqual([])
+  })
+
+  it('starts a new one when the group is not the same', async () => {
+    // A group of four is not the group of three it grew from, and what is
+    // said to one is not for the other.
+    const fake = fakeClient({
+      allRooms: [fakeListedRoom({
+        roomId: '!three:example.org',
+        isGroupDm: true,
+        members: { [ME]: 'Alice', [BOB]: 'Bob', [CAROL]: 'Carol' },
+      })],
+      createdRoomId: '!four:example.org',
+    })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob', 'carol', 'dave']))
+      .toBe('!four:example.org')
+  })
+
+  it('counts people who were invited or have left as part of the group', async () => {
+    // Otherwise the same group would be recreated every time somebody had
+    // not yet accepted, or had hidden it.
+    const fake = fakeClient({ allRooms: [fakeListedRoom({
+      roomId: '!pending:example.org',
+      isGroupDm: true,
+      members: { [ME]: 'Alice' },
+      allMembers: { [ME]: 'join', [BOB]: 'invite', [CAROL]: 'leave' },
+    })] })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob', 'carol']))
+      .toBe('!pending:example.org')
+  })
+
+  it('brings a hidden group conversation back', async () => {
+    const fake = fakeClient({ allRooms: [fakeListedRoom({
+      roomId: '!hidden:example.org',
+      isGroupDm: true,
+      archived: true,
+      members: { [ME]: 'Alice', [BOB]: 'Bob' },
+    })] })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob'])).toBe('!hidden:example.org')
+    expect(fake.actions).toContain('untag !hidden:example.org chat.trapez.archived')
+  })
+
+  it('rejoins one that was actually left', async () => {
+    const fake = fakeClient({ allRooms: [fakeListedRoom({
+      roomId: '!gone:example.org',
+      isGroupDm: true,
+      membership: 'leave',
+      members: { [ME]: 'Alice', [BOB]: 'Bob' },
+      allMembers: { [ME]: 'leave', [BOB]: 'join' },
+    })] })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob'])).toBe('!gone:example.org')
+    expect(fake.actions).toContain('join !gone:example.org')
+  })
+
+  it('ignores one that has been converted into a channel', async () => {
+    // Giving it a name is what converting means. It is a channel now, and
+    // offering it as "the conversation with Bob" would be wrong.
+    const fake = fakeClient({
+      allRooms: [fakeListedRoom({
+        roomId: '!converted:example.org',
+        isGroupDm: true,
+        explicitName: 'Project Owl',
+        members: { [ME]: 'Alice', [BOB]: 'Bob' },
+      })],
+      createdRoomId: '!new:example.org',
+    })
+
+    expect(await openOrCreateGroupDm(fake.client, ME, ['bob'])).toBe('!new:example.org')
+  })
+
+  it('ignores blank entries in the list of names', async () => {
+    // "bob, , carol" is what a trailing comma produces, and it must not mean
+    // a fourth person called nothing.
+    const fake = fakeClient()
+    await openOrCreateGroupDm(fake.client, ME, ['bob', '  ', 'carol', ''])
+    expect(fake.created[0].invite).toEqual([BOB, CAROL])
+  })
+})
+
+describe('addToGroupDm', () => {
+  it('starts a new conversation with everyone rather than inviting into this one', async () => {
+    // Inviting would either hand the newcomer everything said before they
+    // arrived, or leave them looking at a conversation they cannot read.
+    const fake = fakeClient({
+      rooms: { '!old:example.org': fakeListedRoom({
+        roomId: '!old:example.org',
+        members: { [ME]: 'Alice', [BOB]: 'Bob' },
+      }) },
+      createdRoomId: '!wider:example.org',
+    })
+
+    expect(await addToGroupDm(fake.client, ME, '!old:example.org', 'carol'))
+      .toBe('!wider:example.org')
+    expect(fake.created[0].invite).toEqual([BOB, CAROL])
+    // The old room is untouched, so nobody loses what was said in it.
+    expect(fake.actions).toEqual([])
+  })
+
+  it('does nothing for a room this client does not have', async () => {
+    const fake = fakeClient()
+    expect(await addToGroupDm(fake.client, ME, '!gone:example.org', 'carol')).toBeNull()
+    expect(fake.created).toEqual([])
+  })
+})
+
+describe('nameGroupDm', () => {
+  it('sets the name, which is what turns it into a channel', async () => {
+    const fake = fakeClient()
+    await nameGroupDm(fake.client, '!g:example.org', 'Project Owl')
+    expect(fake.actions).toEqual(['name !g:example.org Project Owl'])
+  })
+})

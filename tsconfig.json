@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "nodenext",
+    // No "DOM". That single omission is the boundary this library exists for:
+    // anything reaching for `window`, `document` or `localStorage` fails to
+    // compile here rather than failing at runtime inside the archivar.
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true
+  },
+  "include": ["src", "scripts", "eslint.config.js", "vitest.config.ts"]
+}
