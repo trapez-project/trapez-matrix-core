@@ -26,6 +26,18 @@ export interface MatrixMessage {
   fileSize?: number
   imageWidth?: number
   imageHeight?: number
+  /**
+   * Set when the message arrived encrypted and stayed that way.
+   *
+   * There is no body to show and no pretending otherwise. A reader is owed the
+   * reason instead: this device has no key for it, usually because the message
+   * was sent before the device existed or to a set of devices it is not in.
+   *
+   * Optional, so every existing consumer is unaffected — and present at all
+   * because the archivar meets the same events and must record that it could
+   * not read them, rather than quietly writing a gap into an audit trail.
+   */
+  unreadable?: 'no-key'
 }
 
 export interface UrlPreviewResult {

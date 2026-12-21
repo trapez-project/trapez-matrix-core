@@ -27,6 +27,13 @@ client, the archivar — not which files moved.
   business — the browser client has a WASM engine and a database, the archivar will have
   its own arrangement. This library should not have an opinion about either.
 
+- **A message can say that it could not be read.** `MatrixMessage` gains an optional
+  `unreadable`, set when an event arrived encrypted and stayed that way.
+
+  Optional, so nothing existing changes. In the type at all because the archivar meets
+  the same events and has to record that it could not read them — a gap written silently
+  into an audit trail is worse than one that is marked.
+
 - **`startSession` takes the store the client should sync into.** A third argument,
   `SessionStores`, carries an optional `store`. Left out, nothing changes: the SDK's
   in-memory default applies, which is what the archivar wants and what every caller
