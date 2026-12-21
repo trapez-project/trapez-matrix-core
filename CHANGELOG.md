@@ -13,6 +13,24 @@ client, the archivar — not which files moved.
 
 ## [Unreleased]
 
+### Added
+
+- **`startSession` takes the store the client should sync into.** A third argument,
+  `SessionStores`, carries an optional `store`. Left out, nothing changes: the SDK's
+  in-memory default applies, which is what the archivar wants and what every caller
+  got until now.
+
+  The point of the option is the consumer that *can* persist. A browser client without
+  a sync store asks the homeserver for the world on every page load and shows nothing
+  until it answers — and Rust crypto refuses to start at all without somewhere durable
+  to live. Both are M3 work in the chat client, and both needed this door opened here.
+
+  Deliberately **not** added beside it: a `cryptoStore`. In matrix-js-sdk 45 that option
+  exists only to migrate a device off the retired crypto implementation, and Rust crypto
+  opens its own database when `initRustCrypto` runs. Trapez never shipped the old
+  implementation, so an option named for encryption that configured none would mislead
+  the next reader.
+
 ### Changed
 
 - **The two identifiers Trapez invented now live in one file.** `chat.trapez.archived`
