@@ -149,6 +149,24 @@ describe('startSession', () => {
     expect(vi.mocked(createClient).mock.calls.at(-1)?.[0]).toMatchObject({ store })
   })
 
+  it('runs what was handed to it before the first sync, not after', async () => {
+    const order: string[] = []
+    const startClient = vi.mocked(fake.startClient)
+    startClient.mockImplementationOnce(async () => {
+      order.push('sync')
+    })
+
+    await startSession(SESSION, spyEvents(), {
+      beforeSync: async () => {
+        order.push('prepare')
+      },
+    })
+
+    // Encryption has to be up before events arrive, or the first sync lands a
+    // batch of messages nothing can read.
+    expect(order).toEqual(['prepare', 'sync'])
+  })
+
   it('starts without a store, because the archivar has none to give', async () => {
     await startSession(SESSION, spyEvents())
 
