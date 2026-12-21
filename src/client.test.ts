@@ -50,7 +50,7 @@ async function emit(event: string, ...args: unknown[]) {
   }
 }
 
-const { ClientEvent, RoomEvent, SyncState } = await import('matrix-js-sdk')
+const { ClientEvent, RoomEvent, SyncState, createClient } = await import('matrix-js-sdk')
 const { getOwnProfile, shouldUnarchive, startSession } = await import('./client.js')
 
 const SESSION = {
@@ -138,6 +138,21 @@ describe('shouldUnarchive', () => {
 describe('startSession', () => {
   it('starts syncing with a bounded first sync', async () => {
     await startSession(SESSION, spyEvents())
+    expect(calls).toContain('start 30')
+  })
+
+  it('hands the store it was given to the client', async () => {
+    const store = { name: 'sync' } as never
+
+    await startSession(SESSION, spyEvents(), { store })
+
+    expect(vi.mocked(createClient).mock.calls.at(-1)?.[0]).toMatchObject({ store })
+  })
+
+  it('starts without a store, because the archivar has none to give', async () => {
+    await startSession(SESSION, spyEvents())
+
+    expect(vi.mocked(createClient).mock.calls.at(-1)?.[0]?.store).toBeUndefined()
     expect(calls).toContain('start 30')
   })
 

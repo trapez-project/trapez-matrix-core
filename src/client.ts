@@ -1,5 +1,5 @@
 import { ClientEvent, createClient, RoomEvent, SyncState } from 'matrix-js-sdk'
-import type { MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk'
+import type { ICreateClientOpts, MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk'
 import { acceptInvite, describeInvite, type PendingInvite } from './membership.js'
 import type { Session } from './session.js'
 import { ARCHIVED_TAG } from './tags.js'
@@ -64,17 +64,51 @@ export interface SessionEvents {
 }
 
 /**
+ * Where the client keeps what it already knows.
+ *
+ * Handed in, never reached for — the same rule the session store follows, and
+ * for the same reason: this module runs in Node for the archivar, where
+ * IndexedDB does not exist. Leaving it out is legal and gives the SDK's
+ * in-memory default, which forgets everything when the process ends.
+ */
+export interface SessionStores {
+  /**
+   * The sync store. Without one, every start is a fresh initial sync: the
+   * client asks the server for the world again and shows nothing until it
+   * arrives.
+   *
+   * There is deliberately no crypto store beside it. In matrix-js-sdk 45 the
+   * `cryptoStore` option exists only to migrate a device off the retired
+   * crypto implementation; Rust crypto opens its own IndexedDB database when
+   * `initRustCrypto` runs. Trapez has never shipped the old implementation,
+   * so there is nothing to migrate, and an option that looked like it
+   * configured encryption while configuring nothing would be worse than none.
+   */
+  store?: ICreateClientOpts['store']
+}
+
+/**
  * Builds a client for a session, wires it up, and starts it syncing.
  *
  * Resolves once the first sync request is away, not once it has come back:
  * `synced` says when there is something to show.
+ *
+ * `startClient` opens the stores itself, so a store handed in here needs no
+ * separate startup call.
  */
 export async function startSession(
   session: Session,
   events: SessionEvents,
+  stores: SessionStores = {},
 ): Promise<MatrixClient> {
   const { homeserver, userId, accessToken, deviceId } = session
-  const client = createClient({ baseUrl: homeserver, userId, accessToken, deviceId })
+  const client = createClient({
+    baseUrl: homeserver,
+    userId,
+    accessToken,
+    deviceId,
+    store: stores.store,
+  })
 
   client.on(ClientEvent.Sync, (state) => {
     if (state === SyncState.Prepared || state === SyncState.Syncing) events.synced()

@@ -30,6 +30,7 @@ code in Node, where there is no `window` to reach for.
 | `policy` | What a three-state administrator switch — on, off, the person decides — comes to for one person |
 | `search` | Finding a message, through the homeserver or through what is already loaded |
 | `notifications` | Mentions, what is worth announcing and what it should say, and muting a room |
+| `tags` | The two room tags Trapez invented, spelled once: hidden conversations and group conversations |
 
 Types for all of it come from the same package.
 
