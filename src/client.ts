@@ -71,7 +71,7 @@ export interface SessionEvents {
  * IndexedDB does not exist. Leaving it out is legal and gives the SDK's
  * in-memory default, which forgets everything when the process ends.
  */
-export interface SessionStores {
+export interface SessionOptions {
   /**
    * The sync store. Without one, every start is a fresh initial sync: the
    * client asks the server for the world again and shows nothing until it
@@ -102,6 +102,19 @@ export interface SessionStores {
    * what it can read.
    */
   beforeSync?: (client: MatrixClient) => Promise<void>
+  /**
+   * Hooks the encryption engine calls when it needs something only the
+   * application can supply — above all the secret storage key.
+   *
+   * These have to be handed over here and cannot be set afterwards, which is
+   * not obvious and cost an afternoon to find out: `createClient` passes them
+   * straight into the secret storage object it builds, so a client created
+   * without them holds an empty set that later assignments to
+   * `client.cryptoCallbacks` never reach. The failure surfaces much later, as
+   * "No getSecretStorageKey callback supplied" from a call that looks
+   * unrelated.
+   */
+  cryptoCallbacks?: ICreateClientOpts['cryptoCallbacks']
 }
 
 /**
@@ -116,7 +129,7 @@ export interface SessionStores {
 export async function startSession(
   session: Session,
   events: SessionEvents,
-  stores: SessionStores = {},
+  options: SessionOptions = {},
 ): Promise<MatrixClient> {
   const { homeserver, userId, accessToken, deviceId } = session
   const client = createClient({
@@ -124,7 +137,8 @@ export async function startSession(
     userId,
     accessToken,
     deviceId,
-    store: stores.store,
+    store: options.store,
+    cryptoCallbacks: options.cryptoCallbacks,
   })
 
   client.on(ClientEvent.Sync, (state) => {
@@ -173,7 +187,7 @@ export async function startSession(
     }
   })
 
-  await stores.beforeSync?.(client)
+  await options.beforeSync?.(client)
 
   await client.startClient({ initialSyncLimit: 30 })
   return client

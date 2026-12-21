@@ -149,6 +149,19 @@ describe('startSession', () => {
     expect(vi.mocked(createClient).mock.calls.at(-1)?.[0]).toMatchObject({ store })
   })
 
+  it('hands the crypto callbacks to the client, where they can still be read', async () => {
+    // Not settable afterwards: `createClient` passes them into the secret
+    // storage it builds, so a client made without them holds an empty set
+    // that a later assignment never reaches. Found the hard way.
+    const cryptoCallbacks = { getSecretStorageKey: vi.fn() }
+
+    await startSession(SESSION, spyEvents(), { cryptoCallbacks })
+
+    expect(vi.mocked(createClient).mock.calls.at(-1)?.[0]).toMatchObject({
+      cryptoCallbacks,
+    })
+  })
+
   it('runs what was handed to it before the first sync, not after', async () => {
     const order: string[] = []
     const startClient = vi.mocked(fake.startClient)

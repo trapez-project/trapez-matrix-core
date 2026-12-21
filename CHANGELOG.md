@@ -15,6 +15,21 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **`startSession` takes the encryption engine's callbacks.** `cryptoCallbacks` on the
+  third argument, passed straight to `createClient`.
+
+  They cannot be set afterwards, which is not obvious: `createClient` hands them into the
+  secret storage object it builds, so a client created without them holds an empty set
+  that later assignments to `client.cryptoCallbacks` never reach. The failure surfaces
+  far away, as `No getSecretStorageKey callback supplied` thrown from a call that looks
+  unrelated — which is exactly how it was found.
+
+### Changed
+
+- **`SessionStores` is now `SessionOptions`.** It carries a sync store, a `beforeSync`
+  hook and the crypto callbacks; it stopped being only about stores two changes ago and
+  the name had not caught up.
+
 - **`startSession` can run something in the gap before the first sync.** A `beforeSync`
   hook on the third argument, called once the client exists and before it starts syncing.
 
