@@ -15,6 +15,25 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **`startSession` can run something in the gap before the first sync.** A `beforeSync`
+  hook on the third argument, called once the client exists and before it starts syncing.
+
+  There is exactly one thing that has to happen in that gap, and it is why the hook
+  exists: `initRustCrypto` must run before the first sync, or a batch of messages lands
+  that nothing can read and has to be patched up afterwards. It cannot run earlier,
+  because it needs the client.
+
+  A hook rather than a `crypto: true` flag, because starting encryption is the consumer's
+  business — the browser client has a WASM engine and a database, the archivar will have
+  its own arrangement. This library should not have an opinion about either.
+
+- **A message can say that it could not be read.** `MatrixMessage` gains an optional
+  `unreadable`, set when an event arrived encrypted and stayed that way.
+
+  Optional, so nothing existing changes. In the type at all because the archivar meets
+  the same events and has to record that it could not read them — a gap written silently
+  into an audit trail is worse than one that is marked.
+
 - **`startSession` takes the store the client should sync into.** A third argument,
   `SessionStores`, carries an optional `store`. Left out, nothing changes: the SDK's
   in-memory default applies, which is what the archivar wants and what every caller

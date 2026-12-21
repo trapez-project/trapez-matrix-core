@@ -85,6 +85,23 @@ export interface SessionStores {
    * configured encryption while configuring nothing would be worse than none.
    */
   store?: ICreateClientOpts['store']
+  /**
+   * Run once the client exists and before it starts syncing.
+   *
+   * There is exactly one thing that has to happen in that gap, and it is why
+   * this hook exists: encryption. `initRustCrypto` has to run before the first
+   * sync, so that events are decrypted as they land rather than being patched
+   * up afterwards — and it cannot run earlier, because it needs the client.
+   *
+   * A hook rather than a crypto flag, because starting encryption is the
+   * consumer's business. The browser client has a WASM engine and a database;
+   * the archivar has its own arrangement and its own reasons. This module
+   * should not have an opinion about either.
+   *
+   * It must not throw: a client that cannot encrypt should still sync and show
+   * what it can read.
+   */
+  beforeSync?: (client: MatrixClient) => Promise<void>
 }
 
 /**
@@ -155,6 +172,8 @@ export async function startSession(
       events.invitationFailed?.(invite.roomId, err)
     }
   })
+
+  await stores.beforeSync?.(client)
 
   await client.startClient({ initialSyncLimit: 30 })
   return client
