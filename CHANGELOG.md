@@ -15,6 +15,18 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **Rooms can be created encrypted, and report whether they are.** A new
+  `encryption` module: `isRoomEncrypted`, `encryptedInitialState`, and `roomMode`,
+  which names the combination of who may join and whether the server can read along
+  — `open`, `closed` or `confidential`.
+
+  `mapRoom` now carries `encrypted`, so a consumer does not have to go back to the
+  room for it. The archivar needs it as much as the client does: without it, an empty
+  record cannot be told apart from a record of something unreadable.
+
+  Encryption is set when the room is created and never afterwards. A room switched on
+  later keeps everything said before the switch in plaintext on the server, for good.
+
 - **`startSession` takes the encryption engine's callbacks.** `cryptoCallbacks` on the
   third argument, passed straight to `createClient`.
 
@@ -25,6 +37,18 @@ client, the archivar — not which files moved.
   unrelated — which is exactly how it was found.
 
 ### Changed
+
+- **`createChannel` requires `encrypted`.** No default: whoever creates a channel has
+  been asked the question, and a library that guessed would be deciding for a room it
+  cannot see.
+
+- **`openOrCreateDm`, `openOrCreateGroupDm` and `addToGroupDm` encrypt unless told not
+  to.** An optional `{ encrypted }` as a new last argument, defaulting to `true`.
+
+  The two defaults differ on purpose. A channel has a dialogue behind it; a conversation
+  does not, so the safe direction is the one that happens when nobody says anything —
+  forgetting the option encrypts, and leaving a conversation readable has to be written
+  down.
 
 - **`SessionStores` is now `SessionOptions`.** It carries a sync store, a `beforeSync`
   hook and the crypto callbacks; it stopped being only about stores two changes ago and

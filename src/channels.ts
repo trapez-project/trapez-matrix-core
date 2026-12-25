@@ -1,6 +1,7 @@
 import { Preset, Visibility } from 'matrix-js-sdk'
 import type { MatrixClient } from 'matrix-js-sdk'
 import type { PublicRoom } from './types.js'
+import { encryptedInitialState } from './encryption.js'
 import { getDmRoomIds } from './rooms.js'
 import { GROUP_DM_MARKER } from './tags.js'
 
@@ -33,12 +34,19 @@ export interface NewChannel {
   isPublic: boolean
   /** Whether other Matrix servers may take part. Cannot be changed later. */
   federate: boolean
+  /**
+   * Whether the homeserver is kept out of the contents. Cannot be changed
+   * later either, and has no default on purpose: whoever creates a channel
+   * has been asked, and a library that guessed here would be deciding
+   * something it cannot see the room for.
+   */
+  encrypted: boolean
 }
 
 /** Creates a channel and returns its room id. */
 export async function createChannel(
   client: MatrixClient,
-  { name, topic, isPublic, federate }: NewChannel,
+  { name, topic, isPublic, federate, encrypted }: NewChannel,
 ): Promise<string> {
   const aliasName = aliasFromName(name)
   const { room_id: roomId } = await client.createRoom({
@@ -50,6 +58,7 @@ export async function createChannel(
     visibility: isPublic ? Visibility.Public : Visibility.Private,
     preset: isPublic ? Preset.PublicChat : Preset.PrivateChat,
     creation_content: { 'm.federate': federate },
+    ...(encrypted ? { initial_state: [encryptedInitialState()] } : {}),
   })
 
   if (isPublic) {

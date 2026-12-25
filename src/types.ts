@@ -57,6 +57,15 @@ export interface MatrixRoom {
   dmPeerUserId?: string
   isGroupDm?: boolean
   isPrivate?: boolean
+  /**
+   * Whether the homeserver holds this room's messages as ciphertext.
+   *
+   * Here rather than left to the caller because every consumer needs it for a
+   * different reason: the client has to say so on screen, and the archivar has
+   * to know whether an empty record means "nothing was said" or "nothing could
+   * be read".
+   */
+  encrypted?: boolean
 }
 
 export type PresenceStatus = 'online' | 'offline' | 'unavailable'

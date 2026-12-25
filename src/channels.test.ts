@@ -37,7 +37,7 @@ describe('aliasFromName', () => {
 describe('createChannel', () => {
   it('makes a public channel public, and publishes it', async () => {
     const fake = fakeClient()
-    await createChannel(fake.client, { name: 'general', isPublic: true, federate: true })
+    await createChannel(fake.client, { name: 'general', isPublic: true, federate: true, encrypted: false })
 
     expect(fake.created[0]).toMatchObject({
       name: 'general',
@@ -52,7 +52,7 @@ describe('createChannel', () => {
 
   it('makes a private channel invite-only, and does not publish it', async () => {
     const fake = fakeClient()
-    await createChannel(fake.client, { name: 'secret', isPublic: false, federate: true })
+    await createChannel(fake.client, { name: 'secret', isPublic: false, federate: true, encrypted: true })
 
     expect(fake.created[0]).toMatchObject({
       visibility: 'private',
@@ -65,16 +65,34 @@ describe('createChannel', () => {
     // `m.federate` is in the creation content because it cannot be changed
     // afterwards — the room would have to be recreated.
     const fake = fakeClient()
-    await createChannel(fake.client, { name: 'local', isPublic: false, federate: false })
+    await createChannel(fake.client, { name: 'local', isPublic: false, federate: false, encrypted: true })
 
     expect(fake.created[0].creation_content).toEqual({ 'm.federate': false })
   })
 
   it('leaves the alias out when the name yields none', async () => {
     const fake = fakeClient()
-    await createChannel(fake.client, { name: '???', isPublic: false, federate: true })
+    await createChannel(fake.client, { name: '???', isPublic: false, federate: true, encrypted: true })
 
     expect(fake.created[0]).not.toHaveProperty('room_alias_name')
+  })
+
+  it('creates an encrypted channel encrypted from its first message', async () => {
+    const fake = fakeClient()
+    await createChannel(fake.client, { name: 'secret', isPublic: false, federate: true, encrypted: true })
+
+    expect(fake.created[0].initial_state).toEqual([
+      { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } },
+    ])
+  })
+
+  it('leaves the encryption event out of a channel that is not encrypted', async () => {
+    // Not an empty list: a room created with an empty `initial_state` is the
+    // same room, but the absence says plainly that nothing was intended.
+    const fake = fakeClient()
+    await createChannel(fake.client, { name: 'general', isPublic: true, federate: true, encrypted: false })
+
+    expect(fake.created[0]).not.toHaveProperty('initial_state')
   })
 
   it('still returns the new room when publishing is refused', async () => {
@@ -85,7 +103,7 @@ describe('createChannel', () => {
       .setRoomDirectoryVisibility = () => Promise.reject(new Error('M_FORBIDDEN'))
 
     await expect(
-      createChannel(fake.client, { name: 'open', isPublic: true, federate: true }),
+      createChannel(fake.client, { name: 'open', isPublic: true, federate: true, encrypted: false }),
     ).resolves.toBe('!created:example.org')
   })
 })

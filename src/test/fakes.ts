@@ -100,6 +100,8 @@ export interface FakeRoomOptions {
   name?: string
   topic?: string
   joinRule?: string
+  /** Whether the room carries an `m.room.encryption` state event. */
+  encrypted?: boolean
   isSpace?: boolean
   memberCount?: number
   events?: MatrixEvent[]
@@ -115,6 +117,7 @@ export function fakeRoom(options: FakeRoomOptions = {}): Room {
     name = 'general',
     topic,
     joinRule = 'public',
+    encrypted = false,
     isSpace = false,
     memberCount = 2,
     events = [],
@@ -125,6 +128,7 @@ export function fakeRoom(options: FakeRoomOptions = {}): Room {
   const state: Record<string, Record<string, unknown> | undefined> = {
     'm.room.join_rules': { join_rule: joinRule },
     'm.room.topic': topic === undefined ? undefined : { topic },
+    'm.room.encryption': encrypted ? { algorithm: 'm.megolm.v1.aes-sha2' } : undefined,
   }
 
   return {

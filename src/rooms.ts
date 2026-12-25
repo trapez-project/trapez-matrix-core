@@ -1,6 +1,7 @@
 import { EventType } from 'matrix-js-sdk'
 import type { MatrixClient, Room } from 'matrix-js-sdk'
 import type { MatrixRoom } from './types.js'
+import { isRoomEncrypted } from './encryption.js'
 import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
 /**
@@ -52,6 +53,7 @@ export function mapRoom(room: Room): MatrixRoom {
     isSpace: room.isSpaceRoom(),
     memberCount: room.getJoinedMemberCount(),
     isPrivate: joinRule === 'invite',
+    encrypted: isRoomEncrypted(room),
   }
 }
 
