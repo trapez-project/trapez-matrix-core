@@ -1,4 +1,4 @@
-import { ClientEvent, createClient, RoomEvent, SyncState } from 'matrix-js-sdk'
+import { ClientEvent, createClient, MatrixEventEvent, RoomEvent, SyncState } from 'matrix-js-sdk'
 import type { ICreateClientOpts, MatrixClient, MatrixEvent, Room } from 'matrix-js-sdk'
 import { acceptInvite, describeInvite, type PendingInvite } from './membership.js'
 import type { Session } from './session.js'
@@ -169,6 +169,17 @@ export async function startSession(
       events.roomActivity(room.roomId)
     },
   )
+
+  // A message can arrive before the key that opens it, and often does: the
+  // key travels as its own to-device message. The SDK decrypts in place when
+  // the key turns up and says so here — and nowhere else. No timeline event
+  // follows, so without this the message sits on screen as one this device
+  // cannot read until something unrelated redraws the room, which in the
+  // common case of the last thing said means for ever.
+  client.on(MatrixEventEvent.Decrypted, (event: MatrixEvent) => {
+    const roomId = event.getRoomId()
+    if (roomId) events.roomActivity(roomId)
+  })
 
   client.on(RoomEvent.MyMembership, async (room, membership) => {
     if (membership !== 'invite') return
