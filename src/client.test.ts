@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MatrixEventEvent } from 'matrix-js-sdk'
 import type { MatrixEvent, Room } from 'matrix-js-sdk'
 import { fakeEdit, fakeMessage } from './test/fakes.js'
 
@@ -219,6 +220,30 @@ describe('startSession', () => {
 
     expect(calls).toContain('untag !hidden:example.org chat.trapez.archived')
     expect(events.seen).toEqual(['activity !hidden:example.org'])
+  })
+
+  it('redraws the room when a message is decrypted later', async () => {
+    // The key often arrives after the message it opens. Nothing else reports
+    // it: no timeline event follows a decryption, so without this the message
+    // stays on screen as one this device cannot read.
+    const events = spyEvents()
+    await startSession(SESSION, events)
+
+    const decrypted = {
+      getRoomId: () => '!late:example.org',
+    } as unknown as MatrixEvent
+    await emit(MatrixEventEvent.Decrypted, decrypted)
+
+    expect(events.seen).toEqual(['activity !late:example.org'])
+  })
+
+  it('ignores a decryption it cannot place in a room', async () => {
+    const events = spyEvents()
+    await startSession(SESSION, events)
+
+    await emit(MatrixEventEvent.Decrypted, { getRoomId: () => undefined } as unknown as MatrixEvent)
+
+    expect(events.seen).toEqual([])
   })
 
   it('ignores back-pagination', async () => {

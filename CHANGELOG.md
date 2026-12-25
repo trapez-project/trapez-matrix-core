@@ -38,6 +38,14 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **A late decryption now counts as activity in the room.** The key that opens a
+  message often arrives after the message: the SDK decrypts in place and reports it
+  as `MatrixEventEvent.Decrypted`, and nothing else does — no timeline event follows.
+  Without this the message sits on screen as one the device cannot read until
+  something unrelated redraws the room, which for the last thing said in a
+  conversation means for ever. Found by the browser suite the day rooms started
+  being encrypted, which is what it is for.
+
 - **`isEncryptedRoom` is gone; `isRoomEncrypted` answers that question now.** The
   search had its own copy, written before there was an encryption module, and the two
   had started to disagree about a room whose encryption event does not name an
