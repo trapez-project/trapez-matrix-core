@@ -38,6 +38,10 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **A hidden conversation comes back when the message that does it was encrypted.**
+  `shouldUnarchive` reads an event's type, and an encrypted message calls itself
+  `m.room.encrypted` until it is opened — so the question is asked again once it is.
+
 - **A late decryption now counts as activity in the room.** The key that opens a
   message often arrives after the message: the SDK decrypts in place and reports it
   as `MatrixEventEvent.Decrypted`, and nothing else does — no timeline event follows.
