@@ -22,6 +22,8 @@ export interface FakeEventOptions {
   sender?: string
   ts?: number
   content?: Record<string, unknown>
+  /** Whether a redaction has taken this event's content away. */
+  redacted?: boolean
 }
 
 let nextEventId = 0
@@ -33,6 +35,7 @@ export function fakeEvent(options: FakeEventOptions = {}): MatrixEvent {
     sender = '@alice:example.org',
     ts = 1_700_000_000_000,
     content = { msgtype: 'm.text', body: 'hello' },
+    redacted = false,
   } = options
 
   return {
@@ -41,6 +44,10 @@ export function fakeEvent(options: FakeEventOptions = {}): MatrixEvent {
     getSender: () => sender,
     getTs: () => ts,
     getContent: () => content,
+    // Present on every real event, and asked of every event by anything that
+    // has to tell "deleted" apart from "encrypted and not opened here" —
+    // which look identical by type and content alike.
+    isRedacted: () => redacted,
   } as unknown as MatrixEvent
 }
 

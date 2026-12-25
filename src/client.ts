@@ -178,7 +178,19 @@ export async function startSession(
   // common case of the last thing said means for ever.
   client.on(MatrixEventEvent.Decrypted, (event: MatrixEvent) => {
     const roomId = event.getRoomId()
-    if (roomId) events.roomActivity(roomId)
+    if (!roomId) return
+
+    // The same question the timeline handler asks, asked again now that the
+    // answer can be known. `shouldUnarchive` reads the event's type and who
+    // sent it, and an encrypted event calls itself `m.room.encrypted` until
+    // it is opened — so a conversation somebody had put out of sight stayed
+    // out of sight when the other person wrote in it.
+    const room = client.getRoom(roomId)
+    if (room && shouldUnarchive(event, room, userId)) {
+      client.deleteRoomTag(roomId, ARCHIVED_TAG).catch(() => {})
+    }
+
+    events.roomActivity(roomId)
   })
 
   client.on(RoomEvent.MyMembership, async (room, membership) => {

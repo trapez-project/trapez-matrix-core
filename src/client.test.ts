@@ -39,6 +39,8 @@ const fake = {
     if (joinFails) throw new Error('no such room')
     calls.push(`join ${roomId}`)
   }),
+  // Only the hidden one is tagged, which is all any test here asks about.
+  getRoom: (roomId: string) => room(roomId, roomId.includes('hidden')),
   getAccountData: () => undefined,
   setAccountData: vi.fn(async () => {}),
   getProfileInfo: vi.fn(async () => ({ displayname: 'Alice', avatar_url: 'mxc://x/y' })),
@@ -229,19 +231,37 @@ describe('startSession', () => {
     const events = spyEvents()
     await startSession(SESSION, events)
 
-    const decrypted = {
-      getRoomId: () => '!late:example.org',
-    } as unknown as MatrixEvent
+    const decrypted = fakeMessage('now readable', { sender: '@bob:example.org' })
+    ;(decrypted as unknown as { getRoomId: () => string }).getRoomId =
+      () => '!late:example.org'
     await emit(MatrixEventEvent.Decrypted, decrypted)
 
     expect(events.seen).toEqual(['activity !late:example.org'])
   })
 
+  it('brings a hidden conversation back when the message that does it was encrypted',
+    async () => {
+      // An encrypted message calls itself `m.room.encrypted` while it is in
+      // flight, so the timeline handler cannot tell it is a message at all.
+      // Asked again here, it can.
+      const events = spyEvents()
+      await startSession(SESSION, events)
+
+      const message = fakeMessage('are you there?', { sender: '@bob:example.org' })
+      ;(message as unknown as { getRoomId: () => string }).getRoomId =
+        () => '!hidden:example.org'
+      await emit(MatrixEventEvent.Decrypted, message)
+
+      expect(calls).toContain('untag !hidden:example.org chat.trapez.archived')
+    })
+
   it('ignores a decryption it cannot place in a room', async () => {
     const events = spyEvents()
     await startSession(SESSION, events)
 
-    await emit(MatrixEventEvent.Decrypted, { getRoomId: () => undefined } as unknown as MatrixEvent)
+    const nowhere = fakeMessage('from nowhere')
+    ;(nowhere as unknown as { getRoomId: () => undefined }).getRoomId = () => undefined
+    await emit(MatrixEventEvent.Decrypted, nowhere)
 
     expect(events.seen).toEqual([])
   })
