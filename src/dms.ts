@@ -1,5 +1,6 @@
 import { EventType, Preset, Visibility } from 'matrix-js-sdk'
 import type { MatrixClient } from 'matrix-js-sdk'
+import { encryptedInitialState } from './encryption.js'
 import { normalizeUserId, serverOf } from './ids.js'
 import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
@@ -11,7 +12,20 @@ import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
  * is a private room this client marks with a state event of its own,
  * `chat.trapez.group_dm`. Both conventions are the client's, which is why all
  * of this lives here rather than being asked of the server.
+ *
+ * All three ways of starting one encrypt unless told not to. The default is
+ * the safe direction: forgetting the option gives a conversation the server
+ * cannot read, and leaving it readable has to be written down.
  */
+
+/** Whether a new conversation is end-to-end encrypted. Defaults to yes. */
+export interface ConversationOptions {
+  encrypted?: boolean
+}
+
+function conversationState({ encrypted = true }: ConversationOptions = {}) {
+  return encrypted ? [encryptedInitialState()] : []
+}
 
 
 
@@ -33,6 +47,7 @@ export async function openOrCreateDm(
   client: MatrixClient,
   myUserId: string,
   userInput: string,
+  options: ConversationOptions = {},
 ): Promise<string> {
   const targetUserId = normalizeUserId(userInput, serverOf(myUserId))
   const direct = directData(client)
@@ -68,6 +83,7 @@ export async function openOrCreateDm(
     is_direct: true,
     preset: Preset.TrustedPrivateChat,
     visibility: Visibility.Private,
+    initial_state: conversationState(options),
   })
 
   await client.setAccountData(EventType.Direct, { ...direct, [targetUserId]: [roomId] })
@@ -88,6 +104,7 @@ export async function openOrCreateGroupDm(
   client: MatrixClient,
   myUserId: string,
   userInputs: string[],
+  options: ConversationOptions = {},
 ): Promise<string> {
   const serverName = serverOf(myUserId)
   const targetIds = userInputs
@@ -122,7 +139,10 @@ export async function openOrCreateGroupDm(
     invite: targetIds,
     preset: Preset.TrustedPrivateChat,
     visibility: Visibility.Private,
-    initial_state: [{ type: GROUP_DM_MARKER, state_key: '', content: {} }],
+    initial_state: [
+      { type: GROUP_DM_MARKER, state_key: '', content: {} },
+      ...conversationState(options),
+    ],
   } as never)
   return roomId
 }
@@ -141,6 +161,7 @@ export async function addToGroupDm(
   myUserId: string,
   roomId: string,
   userInput: string,
+  options: ConversationOptions = {},
 ): Promise<string | null> {
   const room = client.getRoom(roomId)
   if (!room) return null
@@ -155,7 +176,10 @@ export async function addToGroupDm(
     invite: [...peers, newUserId],
     preset: Preset.TrustedPrivateChat,
     visibility: Visibility.Private,
-    initial_state: [{ type: GROUP_DM_MARKER, state_key: '', content: {} }],
+    initial_state: [
+      { type: GROUP_DM_MARKER, state_key: '', content: {} },
+      ...conversationState(options),
+    ],
   } as never)
   return newRoomId
 }

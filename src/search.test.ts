@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { MatrixClient, Room } from 'matrix-js-sdk'
 import {
   buildSearchRequest,
-  isEncryptedRoom,
   localSearch,
   matchesSearchTerm,
   searchMessages,
@@ -173,27 +172,6 @@ describe('matchesSearchTerm', () => {
 
   it('matches nothing on an empty term', () => {
     expect(matchesSearchTerm('anything', '   ')).toBe(false)
-  })
-})
-
-describe('isEncryptedRoom', () => {
-  it('is false for a room with no encryption state', () => {
-    expect(isEncryptedRoom(fakeRoom())).toBe(false)
-  })
-
-  it('is true once the room carries m.room.encryption', () => {
-    // There is no encryption in Trapez yet (M3). This is what tells the
-    // search, when there is, that the server cannot look inside this room.
-    const room = {
-      roomId: '!secret:example.org',
-      currentState: {
-        getStateEvents: (type: string) =>
-          type === 'm.room.encryption'
-            ? { getContent: () => ({ algorithm: 'm.megolm.v1.aes-sha2' }) }
-            : null,
-      },
-    } as unknown as Room
-    expect(isEncryptedRoom(room)).toBe(true)
   })
 })
 

@@ -23,6 +23,7 @@ code in Node, where there is no `window` to reach for.
 | `members` | Who is in a room |
 | `profile` | Display name, avatar, and turning an `mxc://` URL into one a browser can fetch |
 | `channels` | Creating a channel, reading the room directory |
+| `encryption` | Whether the homeserver can read a room, and how a room is created so that it cannot |
 | `membership` | Inviting, joining, leaving or hiding, and what a pending invitation says |
 | `dms` | Starting a conversation or a group conversation, and turning one into a channel |
 | `session` | Signing in, registering, signing out, and remembering who you are between visits |

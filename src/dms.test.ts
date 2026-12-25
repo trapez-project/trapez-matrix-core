@@ -71,6 +71,25 @@ describe('openOrCreateDm', () => {
     })
   })
 
+  it('encrypts a new conversation without being asked', async () => {
+    // The default, not a setting: a conversation between two people is the
+    // case where somebody would be most surprised to learn the server could
+    // read along.
+    const fake = fakeClient()
+    await openOrCreateDm(fake.client, ME, 'bob')
+
+    expect(fake.created[0].initial_state).toEqual([
+      { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } },
+    ])
+  })
+
+  it('leaves a conversation readable only when told to', async () => {
+    const fake = fakeClient()
+    await openOrCreateDm(fake.client, ME, 'bob', { encrypted: false })
+
+    expect(fake.created[0].initial_state).toEqual([])
+  })
+
   it('understands a bare name and a full id alike', async () => {
     const bare = fakeClient()
     await openOrCreateDm(bare.client, ME, 'Bob')
@@ -92,7 +111,7 @@ describe('openOrCreateGroupDm', () => {
     // Nothing on the server says "group conversation"; this marker is the
     // whole of the distinction.
     expect(fake.created[0].initial_state)
-      .toEqual([{ type: 'chat.trapez.group_dm', state_key: '', content: {} }])
+      .toContainEqual({ type: 'chat.trapez.group_dm', state_key: '', content: {} })
   })
 
   it('reuses the room with exactly these people in it', async () => {
@@ -178,6 +197,18 @@ describe('openOrCreateGroupDm', () => {
     expect(await openOrCreateGroupDm(fake.client, ME, ['bob'])).toBe('!new:example.org')
   })
 
+  it('encrypts a group conversation and keeps its marker', async () => {
+    // Both state events, in that order. Losing the marker would turn the
+    // conversation into an ordinary channel in the room list.
+    const fake = fakeClient()
+    await openOrCreateGroupDm(fake.client, ME, ['bob', 'carol'])
+
+    expect(fake.created[0].initial_state).toEqual([
+      { type: 'chat.trapez.group_dm', state_key: '', content: {} },
+      { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } },
+    ])
+  })
+
   it('ignores blank entries in the list of names', async () => {
     // "bob, , carol" is what a trailing comma produces, and it must not mean
     // a fourth person called nothing.
@@ -204,6 +235,21 @@ describe('addToGroupDm', () => {
     expect(fake.created[0].invite).toEqual([BOB, CAROL])
     // The old room is untouched, so nobody loses what was said in it.
     expect(fake.actions).toEqual([])
+  })
+
+  it('encrypts the wider conversation it starts', async () => {
+    const fake = fakeClient({
+      rooms: { '!old:example.org': fakeListedRoom({
+        roomId: '!old:example.org',
+        members: { [ME]: 'Alice', [BOB]: 'Bob' },
+      }) },
+    })
+    await addToGroupDm(fake.client, ME, '!old:example.org', 'carol')
+
+    expect(fake.created[0].initial_state).toEqual([
+      { type: 'chat.trapez.group_dm', state_key: '', content: {} },
+      { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } },
+    ])
   })
 
   it('does nothing for a room this client does not have', async () => {

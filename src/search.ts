@@ -1,5 +1,6 @@
 import { SearchOrderBy } from 'matrix-js-sdk'
-import type { ISearchRequestBody, MatrixClient, Room } from 'matrix-js-sdk'
+import type { ISearchRequestBody, MatrixClient } from 'matrix-js-sdk'
+import { isRoomEncrypted } from './encryption.js'
 
 /**
  * Finding something that was said.
@@ -8,16 +9,16 @@ import type { ISearchRequestBody, MatrixClient, Room } from 'matrix-js-sdk'
  * reach messages that are not in memory — which, with an initial sync limit of
  * thirty events a room, is nearly all of them.
  *
- * **It will not be the whole answer for ever.** From M3 rooms can be
- * encrypted, and a homeserver cannot index ciphertext: a server-side search
- * through an encrypted room returns nothing and says nothing about why. So the
- * search is written as a *strategy* rather than a single function. `serverSearch`
- * is what runs today; `localSearch` looks through what the client already holds
- * and is the shape the encrypted-room fallback takes. Callers ask
- * `searchMessages` and do not care which answered.
+ * **It is not the whole answer.** Rooms can be encrypted, and a homeserver
+ * cannot index ciphertext: a server-side search through an encrypted room
+ * returns nothing and says nothing about why. So the search is written as a
+ * *strategy* rather than a single function. `serverSearch` asks the
+ * homeserver; `localSearch` looks through what the client already holds, which
+ * is all an encrypted room has. Callers ask `searchMessages` and do not care
+ * which answered.
  *
- * Until then, `unsearchableRoomIds` is how an incomplete answer says so out
- * loud. It is empty today, because nothing is encrypted yet.
+ * `unsearchableRoomIds` is how an incomplete answer says so out loud. A caller
+ * that drops it shows "no results" for a conversation that is full of them.
  */
 
 /** What somebody is looking for. */
@@ -51,9 +52,9 @@ export interface SearchOutcome {
   /** Which of the two answered. */
   source: 'server' | 'local'
   /**
-   * Rooms this search could not look inside — encrypted ones, from M3.
-   * Empty today. A caller that ignores it will one day show "no results"
-   * for a conversation that is full of them.
+   * Rooms this search could not look inside, because they are encrypted.
+   * A caller that ignores it shows "no results" for a conversation that is
+   * full of them.
    */
   unsearchableRoomIds: string[]
 }
@@ -147,25 +148,15 @@ export function matchesSearchTerm(body: string, term: string): boolean {
   return words.every((word) => haystack.includes(word))
 }
 
-/**
- * Whether the homeserver can see inside this room.
- *
- * There is no encryption in Trapez yet — M3 — so this is false everywhere
- * today. It is here so that the search already knows the question.
- */
-export function isEncryptedRoom(room: Room): boolean {
-  return Boolean(room.currentState?.getStateEvents('m.room.encryption', ''))
-}
-
 function unsearchable(client: MatrixClient, query: SearchQuery): string[] {
   const wanted = query.roomIds?.length ? new Set(query.roomIds) : null
   return client
     .getRooms()
-    .filter((room) => (!wanted || wanted.has(room.roomId)) && isEncryptedRoom(room))
+    .filter((room) => (!wanted || wanted.has(room.roomId)) && isRoomEncrypted(room))
     .map((room) => room.roomId)
 }
 
-/** The search Trapez runs today: the homeserver's own index. */
+/** The search that asks the homeserver's own index. */
 export const serverSearch: SearchStrategy = async (client, query) => {
   const term = query.term.trim()
   if (!term) {
@@ -186,7 +177,7 @@ export const serverSearch: SearchStrategy = async (client, query) => {
  *
  * It finds only what has been synced — the last events of each room, plus
  * whatever has been read since — so it is not a replacement for the
- * homeserver's index. It is what an encrypted room will have instead of one,
+ * homeserver's index. It is what an encrypted room has instead of one,
  * because there the client is the only party that can read anything at all.
  */
 export const localSearch: SearchStrategy = async (client, query) => {
