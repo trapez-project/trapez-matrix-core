@@ -19,15 +19,17 @@ export const ENCRYPTION_EVENT = 'm.room.encryption'
 /**
  * Whether this room is end-to-end encrypted.
  *
- * Any algorithm counts, not only the one above. What the question is really
- * asking is whether the homeserver is holding ciphertext, and a room using an
- * algorithm this client has never heard of is still a room the server cannot
- * read — the honest answer is "yes, and you may not be able to read it
- * either", never "no".
+ * The event's presence is the whole answer, whatever it says inside — which is
+ * how the specification defines an encrypted room, and the only reading under
+ * which the two callers agree. They want opposite kinds of caution: the
+ * indicator must not promise confidentiality that is not there, and the search
+ * must not report "no results" for a room it could not look inside. A room
+ * declaring an algorithm nobody here knows satisfies both as "encrypted":
+ * the reader sees a padlock and messages this device cannot open, which is
+ * the truth, rather than a clear room full of text it never gets.
  */
 export function isRoomEncrypted(room: Room): boolean {
-  const content = room.currentState.getStateEvents(ENCRYPTION_EVENT, '')?.getContent()
-  return typeof content?.algorithm === 'string' && content.algorithm.length > 0
+  return Boolean(room.currentState.getStateEvents(ENCRYPTION_EVENT, ''))
 }
 
 /**

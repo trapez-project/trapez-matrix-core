@@ -38,6 +38,13 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **`isEncryptedRoom` is gone; `isRoomEncrypted` answers that question now.** The
+  search had its own copy, written before there was an encryption module, and the two
+  had started to disagree about a room whose encryption event does not name an
+  algorithm. One predicate, defined as the specification defines it: the event's
+  presence is the answer. `serverSearch` now really does report encrypted rooms in
+  `unsearchableRoomIds`, which was empty for as long as nothing was encrypted.
+
 - **`createChannel` requires `encrypted`.** No default: whoever creates a channel has
   been asked the question, and a library that guessed would be deciding for a room it
   cannot see.

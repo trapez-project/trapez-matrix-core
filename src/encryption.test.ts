@@ -29,16 +29,17 @@ describe('isRoomEncrypted', () => {
   })
 
   it('counts an algorithm it has never heard of', () => {
-    // The question is whether the server is holding ciphertext, and it is.
-    // Answering "no" would put a lock on nothing in front of a reader who
-    // cannot read the room either.
+    // Nobody here can read such a room, but the server cannot either, and a
+    // reader is better served by a padlock and messages that say they cannot
+    // be opened than by a clear room full of text that never arrives.
     expect(isRoomEncrypted(roomWithAlgorithm('m.something.else'))).toBe(true)
   })
 
-  it('does not count an event with no algorithm in it', () => {
-    expect(isRoomEncrypted(roomWithAlgorithm(''))).toBe(false)
-    expect(isRoomEncrypted(roomWithAlgorithm(undefined))).toBe(false)
-    expect(isRoomEncrypted(roomWithAlgorithm(42))).toBe(false)
+  it('counts an event that does not say which algorithm', () => {
+    // Malformed, and still not a room to call readable: the search must not
+    // report "no results" for it, and the header must not promise anything
+    // about it either.
+    expect(isRoomEncrypted(roomWithAlgorithm(undefined))).toBe(true)
   })
 })
 
