@@ -38,6 +38,10 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **`fakeEvent` answers `isRedacted`**, and takes a `redacted` option. Anything that
+  has to tell a deleted message apart from an encrypted one it cannot open has to ask,
+  because the two look identical by type and by content.
+
 - **A hidden conversation comes back when the message that does it was encrypted.**
   `shouldUnarchive` reads an event's type, and an encrypted message calls itself
   `m.room.encrypted` until it is opened — so the question is asked again once it is.
