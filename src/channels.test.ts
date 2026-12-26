@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aliasFromName, createChannel, listInDirectory, listPublicRooms } from './channels.js'
+import { aliasFromName, createChannel, listInDirectory, listOrClose, listPublicRooms } from './channels.js'
 import { fakeClient, fakeListedRoom } from './test/fakes.js'
 
 describe('aliasFromName', () => {
@@ -149,6 +149,29 @@ describe('createChannel', () => {
       { name: 'open', isPublic: true, federate: true, encrypted: false },
     )
     expect(created).toMatchObject({ listing: 'not-allowed', isPublic: true })
+  })
+})
+
+describe('listOrClose', () => {
+  it('closes a channel to invites when a second try at listing is refused', async () => {
+    // Asked again after a listing that failed: the rule must hold the second
+    // time too, or the retry leaves behind the hidden channel.
+    const fake = fakeClient()
+    refuseListing(fake, { httpStatus: 403, errcode: 'M_UNKNOWN' })
+
+    await expect(listOrClose(fake.client, '!room:example.org'))
+      .resolves.toEqual({ listing: 'not-allowed', isPublic: false })
+    expect(fake.state).toEqual([
+      { roomId: '!room:example.org', type: 'm.room.join_rules', content: { join_rule: 'invite' } },
+    ])
+  })
+
+  it('leaves a listed channel public and changes nothing else', async () => {
+    const fake = fakeClient()
+
+    await expect(listOrClose(fake.client, '!room:example.org'))
+      .resolves.toEqual({ listing: 'listed', isPublic: true })
+    expect(fake.state).toEqual([])
   })
 })
 

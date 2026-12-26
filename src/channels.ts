@@ -106,6 +106,29 @@ async function closeToInvites(client: MatrixClient, roomId: string): Promise<boo
 }
 
 /**
+ * Lists a public channel, or makes it invite-only when the server will not
+ * list it. This is the rule `createChannel` follows, explained there. It is
+ * exported for asking again after a listing that `failed`, so that a second
+ * try which is refused does not leave behind the hidden channel the first
+ * one avoided.
+ *
+ * Not for a channel that has been public for a while: closing one that
+ * people already joined through its address would change it under them.
+ * Use `listInDirectory` for those.
+ */
+export async function listOrClose(
+  client: MatrixClient,
+  roomId: string,
+): Promise<Omit<CreatedChannel, 'roomId'>> {
+  const listing = await listInDirectory(client, roomId)
+  if (listing !== 'not-allowed') return { listing, isPublic: true }
+
+  // Should even this be refused, the channel stays as it is and says so:
+  // `isPublic` is what the room is, not what was hoped for.
+  return { listing, isPublic: !(await closeToInvites(client, roomId)) }
+}
+
+/**
  * Creates a channel, and says whether it could be listed.
  *
  * **A public channel nobody can find is not created.** When the server
@@ -149,12 +172,7 @@ export async function createChannel(
   // Asked for separately: newer Synapse does not put a room in the directory
   // just because it was created public, and when publishing is not allowed
   // it creates the room anyway and says nothing.
-  const listing = await listInDirectory(client, roomId)
-  if (listing !== 'not-allowed') return { roomId, listing, isPublic: true }
-
-  // Should even this be refused, the channel stays as it is and says so:
-  // `isPublic` is what the room is, not what was hoped for.
-  return { roomId, listing, isPublic: !(await closeToInvites(client, roomId)) }
+  return { roomId, ...(await listOrClose(client, roomId)) }
 }
 
 /**
