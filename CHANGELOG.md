@@ -61,9 +61,10 @@ client, the archivar — not which files moved.
   nobody can find is neither public nor secret, only hidden, and nobody asks for that.
   A listing that merely `failed` leaves the channel public, because asking again may
   work. If even the switch is refused, `isPublic` stays `true`, so the caller is not
-  told something the room is not. The rule is exported as `listOrClose(client, roomId)`:
-  asking again after a listing that failed follows it too, so a refused second try
-  does not leave the hidden channel behind. `listInDirectory` stays the call for a
+  told something the room is not. The rule is exported as `listOrClose(client, roomId)`,
+  which answers a `ListedOrClosed` (its listing is never `null`). Asking again after a
+  listing that failed follows the rule too, so a refused second try does not leave the
+  hidden channel behind. `listInDirectory` stays the call for a
   channel that has been public for a while, which is not closed under its members.
 
 - **Breaking: `createChannel` returns `{ roomId, listing }` instead of the room id.**

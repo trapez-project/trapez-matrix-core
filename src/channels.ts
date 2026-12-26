@@ -95,6 +95,15 @@ export async function listInDirectory(
   }
 }
 
+/**
+ * What `listOrClose` answers. Unlike `CreatedChannel` it always has a
+ * listing, because it is only ever asked about a public channel.
+ */
+export interface ListedOrClosed {
+  listing: DirectoryListing
+  isPublic: boolean
+}
+
 /** Makes a channel invite-only. Says whether the server agreed. */
 async function closeToInvites(client: MatrixClient, roomId: string): Promise<boolean> {
   try {
@@ -119,7 +128,7 @@ async function closeToInvites(client: MatrixClient, roomId: string): Promise<boo
 export async function listOrClose(
   client: MatrixClient,
   roomId: string,
-): Promise<Omit<CreatedChannel, 'roomId'>> {
+): Promise<ListedOrClosed> {
   const listing = await listInDirectory(client, roomId)
   if (listing !== 'not-allowed') return { listing, isPublic: true }
 
