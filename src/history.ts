@@ -149,8 +149,46 @@ export async function historyOptions(
   return { choice: roomHistoryChoice(room), mayChange: mayChooseHistory(room, userId), reach, blocker }
 }
 
+/** How long to wait for a written rule to come back down the sync. */
+const SETTLE_ATTEMPTS = 60
+const SETTLE_INTERVAL_MS = 100
+
+export const HISTORY_DID_NOT_SETTLE =
+  'This channel did not take the new rule about its past in time, so nobody was invited. Try again in a moment.'
+
 /**
- * Writes the choice into the room, if it is not already what it says.
+ * Waits until this client's own copy of the room agrees with what was written.
+ *
+ * Writing the state returns as soon as the *server* has it. The local room
+ * does not know until the event comes back down the sync, and in between
+ * `client.getRoom(roomId)` still answers with the old rule.
+ *
+ * That gap is not cosmetic, it is the whole promise. `client.invite` reads
+ * exactly this local copy to decide whether to hand the newcomer the keys to
+ * everything said before them. Invite inside the gap after choosing to hold
+ * the past back, and the keys go anyway: the dialogue says the past was
+ * withheld, the newcomer reads all of it, and nothing anywhere reports a
+ * problem. That is worse than not offering the choice.
+ *
+ * So this waits, and gives up rather than guessing. A caller that cannot
+ * confirm the rule must not invite anybody.
+ */
+async function waitForHistoryChoice(
+  client: MatrixClient,
+  roomId: string,
+  choice: HistoryChoice,
+): Promise<void> {
+  for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++) {
+    const room = client.getRoom(roomId)
+    if (room && roomHistoryChoice(room) === choice) return
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_INTERVAL_MS))
+  }
+  throw new Error(HISTORY_DID_NOT_SETTLE)
+}
+
+/**
+ * Writes the choice into the room, if it is not already what it says, and
+ * waits until this client can see that it took.
  *
  * Returns whether anything was written. Writing it again when it has not
  * changed would put a line in everybody's timeline saying the rule changed,
@@ -168,5 +206,6 @@ export async function setHistoryChoice(
   await client.sendStateEvent(roomId, HISTORY_VISIBILITY_EVENT as never, {
     history_visibility: VISIBILITY_FOR[choice],
   } as never, '')
+  await waitForHistoryChoice(client, roomId, choice)
   return true
 }

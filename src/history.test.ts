@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  HISTORY_DID_NOT_SETTLE,
   canHandOverPastKeys,
   historyOptions,
   historyReach,
@@ -78,8 +79,35 @@ describe('canHandOverPastKeys', () => {
 })
 
 describe('setHistoryChoice', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  /**
+   * A client whose room takes on what is written to it, as a sync would.
+   *
+   * `takes` is how many turns pass before it does: the real gap between the
+   * server accepting a state event and this client seeing it.
+   */
+  function clientThatSettles(initial: string, takes = 0) {
+    let visibility = initial
+    let pending: string | null = null
+    let turns = 0
+    const fake = fakeClient()
+    Object.assign(fake.client, {
+      getRoom: () => {
+        if (pending !== null && turns++ >= takes) { visibility = pending; pending = null }
+        return fakeRoom({ historyVisibility: visibility })
+      },
+      sendStateEvent: async (roomId: string, type: string, content: Record<string, unknown>) => {
+        fake.state.push({ roomId, type, content })
+        pending = content.history_visibility as string
+        return { event_id: '$state' }
+      },
+    })
+    return fake
+  }
+
   it('writes the Matrix value for "everything"', async () => {
-    const fake = fakeClient({ rooms: { '!r:example.org': fakeRoom({ historyVisibility: 'joined' }) } })
+    const fake = clientThatSettles('joined')
 
     expect(await setHistoryChoice(fake.client, '!r:example.org', 'everything')).toBe(true)
     expect(fake.state).toEqual([{
@@ -90,7 +118,7 @@ describe('setHistoryChoice', () => {
   })
 
   it('writes the Matrix value for "from-join"', async () => {
-    const fake = fakeClient({ rooms: { '!r:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+    const fake = clientThatSettles('shared')
 
     expect(await setHistoryChoice(fake.client, '!r:example.org', 'from-join')).toBe(true)
     expect(fake.state[0].content).toEqual({ history_visibility: 'joined' })
@@ -105,9 +133,33 @@ describe('setHistoryChoice', () => {
     expect(fake.state).toEqual([])
   })
 
-  it('writes it for a room this client does not hold, rather than guessing', async () => {
-    const fake = fakeClient()
-    expect(await setHistoryChoice(fake.client, '!elsewhere:example.org', 'from-join')).toBe(true)
+  it('does not return until this client can see the new rule', async () => {
+    // Writing returns as soon as the server has it; the local room follows
+    // only when the event comes back down the sync. Returning inside that
+    // gap is what let an invitation read the old rule and hand over a past
+    // somebody had just chosen to hold back.
+    const fake = clientThatSettles('shared', 3)
+    let settled = false
+
+    const promise = setHistoryChoice(fake.client, '!r:example.org', 'from-join')
+      .then(() => { settled = true })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    await promise
+    expect(roomHistoryChoice(fake.client.getRoom('!r:example.org')!)).toBe('from-join')
+  })
+
+  it('gives up rather than reporting a rule it cannot confirm', async () => {
+    // The caller must not invite anybody on an unconfirmed rule, so this
+    // has to fail loudly rather than return and let the invitation proceed.
+    vi.useFakeTimers()
+    const fake = fakeClient({ rooms: { '!r:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+
+    const rejects = expect(setHistoryChoice(fake.client, '!r:example.org', 'from-join'))
+      .rejects.toThrow(HISTORY_DID_NOT_SETTLE)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await rejects
   })
 })
 

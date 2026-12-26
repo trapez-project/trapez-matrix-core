@@ -22,11 +22,27 @@ describe('inviteToRoom', () => {
     expect(fake.state).toEqual([])
   })
 
+  /** A client whose room takes on what is written to it, as a sync would. */
+  function clientThatSettles(initial: string) {
+    let visibility = initial
+    const fake = fakeClient()
+    Object.assign(fake.client, {
+      getRoom: () => fakeRoom({ historyVisibility: visibility }),
+      sendStateEvent: async (roomId: string, type: string, content: Record<string, unknown>) => {
+        fake.state.push({ roomId, type, content })
+        fake.actions.push(`state ${roomId} ${type}`)
+        visibility = content.history_visibility as string
+        return { event_id: '$state' }
+      },
+    })
+    return fake
+  }
+
   it('sets the history rule before it invites anybody', async () => {
     // The order is the point. `client.invite` reads the rule as it stands at
     // that moment to decide whether the newcomer is sent the keys to what
     // was said before them. Setting it afterwards decides nothing.
-    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+    const fake = clientThatSettles('shared')
 
     await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'from-join')
 
@@ -50,7 +66,7 @@ describe('inviteToRoom', () => {
   })
 
   it('still invites when the room already has the chosen rule', async () => {
-    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+    const fake = clientThatSettles('shared')
 
     await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'everything')
     expect(fake.actions).toEqual(['invite @bob:example.org to !a:example.org'])
@@ -94,6 +110,34 @@ describe('leaveOrArchive', () => {
 })
 
 describe('acceptInvite', () => {
+  it('does not join until the client has filed the room away', async () => {
+    // The SDK announces an invitation one line before it stores the room,
+    // and it works out who invited us by looking that room up. Joining too
+    // early loses the inviter, and with them the keys to everything that was
+    // said before — silently, since the join itself succeeds.
+    const fake = fakeClient()
+    let stored: unknown = null
+    let roomWhenJoined: unknown = 'joinRoom was never called'
+    Object.assign(fake.client, {
+      getRoom: () => stored,
+      joinRoom: async () => { roomWhenJoined = stored },
+    })
+    // Filled on the next turn of the loop, which is what the SDK does.
+    setTimeout(() => { stored = fakeRoom() }, 0)
+
+    await acceptInvite(fake.client, '!a:example.org')
+    expect(roomWhenJoined).not.toBeNull()
+    expect(roomWhenJoined).not.toBe('joinRoom was never called')
+  })
+
+  it('joins anyway if the room never turns up, rather than waiting for ever', async () => {
+    const fake = fakeClient()
+    Object.assign(fake.client, { getRoom: () => null })
+
+    await acceptInvite(fake.client, '!a:example.org')
+    expect(fake.actions).toEqual(['join !a:example.org'])
+  })
+
   it('joins the room', async () => {
     const fake = fakeClient()
     await acceptInvite(fake.client, '!a:example.org')
