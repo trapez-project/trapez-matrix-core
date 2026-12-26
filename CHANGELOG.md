@@ -166,6 +166,17 @@ client, the archivar — not which files moved.
   implementation, so an option named for encryption that configured none would mislead
   the next reader.
 
+### Fixed
+
+- **An accepted invitation no longer loses the keys to the past.** `acceptInvite`
+  waits until the client's own store knows the room before it joins. The SDK
+  announces a new invitation one line before it files the room away, and it works
+  out who invited you by looking that room up — which is what makes it ask the
+  inviter for the bundle of keys to everything said before you arrived. Joining
+  straight out of the event found nobody to ask, so the step was skipped in
+  silence: the join succeeded, nothing was logged as wrong, and the newcomer
+  landed in a channel full of messages they could not read.
+
 ### Changed
 
 - **The two identifiers Trapez invented now live in one file.** `chat.trapez.archived`

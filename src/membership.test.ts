@@ -94,6 +94,34 @@ describe('leaveOrArchive', () => {
 })
 
 describe('acceptInvite', () => {
+  it('does not join until the client has filed the room away', async () => {
+    // The SDK announces an invitation one line before it stores the room,
+    // and it works out who invited us by looking that room up. Joining too
+    // early loses the inviter, and with them the keys to everything that was
+    // said before — silently, since the join itself succeeds.
+    const fake = fakeClient()
+    let stored: unknown = null
+    let roomWhenJoined: unknown = 'joinRoom was never called'
+    Object.assign(fake.client, {
+      getRoom: () => stored,
+      joinRoom: async () => { roomWhenJoined = stored },
+    })
+    // Filled on the next turn of the loop, which is what the SDK does.
+    setTimeout(() => { stored = fakeRoom() }, 0)
+
+    await acceptInvite(fake.client, '!a:example.org')
+    expect(roomWhenJoined).not.toBeNull()
+    expect(roomWhenJoined).not.toBe('joinRoom was never called')
+  })
+
+  it('joins anyway if the room never turns up, rather than waiting for ever', async () => {
+    const fake = fakeClient()
+    Object.assign(fake.client, { getRoom: () => null })
+
+    await acceptInvite(fake.client, '!a:example.org')
+    expect(fake.actions).toEqual(['join !a:example.org'])
+  })
+
   it('joins the room', async () => {
     const fake = fakeClient()
     await acceptInvite(fake.client, '!a:example.org')

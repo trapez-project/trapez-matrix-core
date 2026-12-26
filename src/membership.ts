@@ -75,6 +75,31 @@ export async function leaveOrArchive(
 }
 
 /**
+ * Waits until the client's own store knows about this room.
+ *
+ * The SDK announces a new invitation before it files the room away. In its
+ * sync handler `room.recalculate()` emits the membership change and only the
+ * *next* line calls `store.storeRoom(room)`, so a listener that joins straight
+ * away reaches `client.joinRoom` while `client.getRoom(roomId)` is still null.
+ *
+ * That lookup is not idle curiosity on the SDK's part: it is how `joinRoom`
+ * works out who invited us, and knowing that is what makes it ask the inviter's
+ * client for the bundle of keys to everything said before we arrived. With
+ * nobody to ask it skips the step. The invitation succeeds, nothing is logged
+ * as wrong, and the newcomer lands in a channel full of messages they cannot
+ * read — the precise failure that choosing "everything that was said before
+ * them" is supposed to prevent.
+ *
+ * Yielding is enough, since the store is filled on the very next line. The
+ * loop is there so this does not quietly depend on that staying true.
+ */
+async function waitForRoomInStore(client: MatrixClient, roomId: string): Promise<void> {
+  for (let attempt = 0; attempt < 20 && !client.getRoom(roomId); attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 0 : 25))
+  }
+}
+
+/**
  * Accepts an invitation.
  *
  * An invitation marked `is_direct` has to be recorded in `m.direct` on the way
@@ -86,6 +111,7 @@ export async function acceptInvite(
   roomId: string,
   { isDirect, inviterId }: { isDirect?: boolean; inviterId?: string } = {},
 ): Promise<void> {
+  await waitForRoomInStore(client, roomId)
   await client.joinRoom(roomId)
   if (!isDirect || !inviterId) return
 
