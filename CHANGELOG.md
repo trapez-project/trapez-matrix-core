@@ -38,6 +38,37 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **There is no longer a function that stores an access token.** Breaking.
+  `loadSession`, `saveSession` and `clearSession` are replaced by `loadIdentity`,
+  `saveIdentity` and `clearIdentity`, which keep three things between visits — which
+  server, which account, which device — and no credential at all. The token belongs
+  to whoever holds it for the session; in the chat client that is a service worker,
+  and the page never sees it.
+
+  The removal is the point. A store that *can* be handed a token is a store that one
+  day will be, and `localStorage` is the first place any injected script looks.
+
+  Two names come with it. `ABANDONED_TOKEN_KEY` is the key the old versions wrote to,
+  exported so that `forgetAbandonedToken` can delete it: a browser that ran an earlier
+  version still has a working credential sitting there, and an upgrade that leaves it
+  behind has changed nothing for the people already using Trapez. Deleting it signs
+  them out once.
+
+- **`signIn` and `signUp` take options, and may return an empty access token.**
+  `refreshable` asks the server for a refresh token, and so for access tokens that
+  expire — worth asking only when somebody intends to keep the refresh token
+  somewhere that outlives the session. `deviceId` signs in as a device that already
+  exists, which keeps that device's encryption keys, its verification and its place
+  in everyone else's device list; without it, signing in again means verifying again.
+
+  `accessToken` may be an empty string. In a browser the service worker takes the
+  token out of the sign-in response before this code sees it, which is the whole
+  arrangement: the page cannot leak what it was never given. Empty means somebody
+  else is holding it — a sign-in that failed still throws.
+
+  `signUp` now goes through `registerRequest`, because the SDK's `register` helper
+  has no way to ask for a refresh token.
+
 - **`fakeEvent` answers `isRedacted`**, and takes a `redacted` option. Anything that
   has to tell a deleted message apart from an encrypted one it cannot open has to ask,
   because the two look identical by type and by content.

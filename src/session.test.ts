@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  SESSION_KEYS,
-  clearSession,
+  ABANDONED_TOKEN_KEY,
+  IDENTITY_KEYS,
+  clearIdentity,
   endSession,
-  loadSession,
-  saveSession,
+  forgetAbandonedToken,
+  loadIdentity,
+  saveIdentity,
   type SessionStore,
 } from './session.js'
 import { fakeClient } from './test/fakes.js'
@@ -15,8 +17,8 @@ import { fakeClient } from './test/fakes.js'
  * mean mocking `createClient`, which proves only that the mock was called.
  * The browser suite signs in and registers against a real Synapse, which is
  * where that behaviour is actually worth checking. What *is* here is the
- * part with decisions in it: what counts as a stored session, and what
- * signing out does.
+ * part with decisions in it: what counts as a stored identity, what signing
+ * out does, and that no access token is written anywhere.
  */
 
 /** A store in memory, which is all the interface asks for. */
@@ -32,65 +34,95 @@ function memoryStore(initial: Record<string, string> = {}): SessionStore & {
   }
 }
 
-const SESSION = {
+const IDENTITY = {
   homeserver: 'https://matrix.example.org',
   userId: '@alice:example.org',
-  accessToken: 'secret',
   deviceId: 'DEVICE1',
 }
 
-describe('loadSession', () => {
+describe('loadIdentity', () => {
   it('reads back what was saved', () => {
     const store = memoryStore()
-    saveSession(store, SESSION)
-    expect(loadSession(store)).toEqual(SESSION)
+    saveIdentity(store, IDENTITY)
+    expect(loadIdentity(store)).toEqual(IDENTITY)
   })
 
   it('finds nothing in an empty store', () => {
-    expect(loadSession(memoryStore())).toBeNull()
+    expect(loadIdentity(memoryStore())).toBeNull()
   })
 
-  it.each(Object.entries(SESSION_KEYS))(
-    'refuses a session missing its %s',
+  it.each(Object.entries(IDENTITY_KEYS))(
+    'refuses an identity missing its %s',
     (_field, key) => {
-      // Three parts out of four is not a session anybody can use. Acting on
+      // Two parts out of three is not an identity anybody can use. Acting on
       // one produces a client that fails on its first call, which looks like
       // a server problem rather than a stored-credentials problem.
       const store = memoryStore()
-      saveSession(store, SESSION)
+      saveIdentity(store, IDENTITY)
       store.remove(key)
-      expect(loadSession(store)).toBeNull()
+      expect(loadIdentity(store)).toBeNull()
     },
   )
 
   it('treats an empty string as missing', () => {
     const store = memoryStore()
-    saveSession(store, SESSION)
-    store.set(SESSION_KEYS.token, '')
-    expect(loadSession(store)).toBeNull()
+    saveIdentity(store, IDENTITY)
+    store.set(IDENTITY_KEYS.userId, '')
+    expect(loadIdentity(store)).toBeNull()
   })
 })
 
-describe('clearSession', () => {
-  it('removes every key it put there', () => {
+describe('saveIdentity', () => {
+  it('writes no access token, whatever it is given', () => {
+    // The point of the whole arrangement, pinned: there is no argument to
+    // this function that could put a credential in a browser's storage, and
+    // no key here that a later change could quietly start filling.
     const store = memoryStore()
-    saveSession(store, SESSION)
-    clearSession(store)
+    saveIdentity(store, { ...IDENTITY, accessToken: 'secret' } as never)
+    expect(Object.values(store.contents)).not.toContain('secret')
+    expect(Object.keys(store.contents).sort()).toEqual(
+      Object.values(IDENTITY_KEYS).sort(),
+    )
+  })
+})
+
+describe('forgetAbandonedToken', () => {
+  it('removes a token left behind by an older version', () => {
+    // Somebody who was signed in before the upgrade has a working credential
+    // sitting in localStorage. Leaving it there would mean the change did
+    // nothing at all for the people who were already using Trapez.
+    const store = memoryStore({ [ABANDONED_TOKEN_KEY]: 'syt_old_token' })
+    forgetAbandonedToken(store)
+    expect(store.contents).toEqual({})
+  })
+
+  it('does nothing when there is none', () => {
+    const store = memoryStore({ 'someone-elses-key': 'keep me' })
+    forgetAbandonedToken(store)
+    expect(store.contents).toEqual({ 'someone-elses-key': 'keep me' })
+  })
+})
+
+describe('clearIdentity', () => {
+  it('removes every key it put there, and the abandoned token too', () => {
+    const store = memoryStore({ [ABANDONED_TOKEN_KEY]: 'syt_old_token' })
+    saveIdentity(store, IDENTITY)
+    clearIdentity(store)
     expect(store.contents).toEqual({})
   })
 
   it('leaves anything else in the store alone', () => {
     const store = memoryStore({ 'someone-elses-key': 'keep me' })
-    saveSession(store, SESSION)
-    clearSession(store)
+    saveIdentity(store, IDENTITY)
+    clearIdentity(store)
     expect(store.contents).toEqual({ 'someone-elses-key': 'keep me' })
   })
 })
 
 describe('endSession', () => {
-  it('says offline, stops syncing, logs out and forgets the session', () => {
+  it('says offline, stops syncing, logs out and forgets the identity', () => {
     const store = memoryStore()
-    saveSession(store, SESSION)
+    saveIdentity(store, IDENTITY)
 
     const fake = fakeClient()
     const calls: string[] = []
@@ -112,11 +144,11 @@ describe('endSession', () => {
     expect(store.contents).toEqual({})
   })
 
-  it('still forgets the session when there is no client', () => {
+  it('still forgets the identity when there is no client', () => {
     // The case that matters: signing out after the client has already failed.
-    // Leaving the credentials behind would sign the user back in on reload.
+    // Leaving it behind would sign the user back in on reload.
     const store = memoryStore()
-    saveSession(store, SESSION)
+    saveIdentity(store, IDENTITY)
     endSession(null, store)
     expect(store.contents).toEqual({})
   })
@@ -125,7 +157,7 @@ describe('endSession', () => {
     // The token may already be invalid — that is often why someone is
     // signing out. It must not leave the client half-stopped.
     const store = memoryStore()
-    saveSession(store, SESSION)
+    saveIdentity(store, IDENTITY)
 
     const fake = fakeClient()
     const stop = vi.fn()
