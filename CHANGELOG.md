@@ -54,6 +54,15 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **A public channel the server will not list is made invite-only.** `createChannel`
+  now returns `isPublic` as well: what the channel is after creation. A channel asked
+  for public whose listing the server refused is switched to `join_rule: invite` at
+  once and reported with `listing: 'not-allowed', isPublic: false`. A public channel
+  nobody can find is neither public nor secret, only hidden, and nobody asks for that.
+  A listing that merely `failed` leaves the channel public, because asking again may
+  work. If even the switch is refused, `isPublic` stays `true`, so the caller is not
+  told something the room is not.
+
 - **Breaking: `createChannel` returns `{ roomId, listing }` instead of the room id.**
   `listing` says what became of putting a public channel in the server's directory:
   `listed`, `not-allowed` or `failed`; `null` for a private channel, which is never

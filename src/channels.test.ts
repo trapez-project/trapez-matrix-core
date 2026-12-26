@@ -54,7 +54,7 @@ describe('createChannel', () => {
     const fake = fakeClient()
     await expect(
       createChannel(fake.client, { name: 'general', isPublic: true, federate: true, encrypted: false }),
-    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'listed' })
+    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'listed', isPublic: true })
   })
 
   it('makes a private channel invite-only, and does not publish it', async () => {
@@ -75,6 +75,7 @@ describe('createChannel', () => {
       { name: 'secret', isPublic: false, federate: true, encrypted: true },
     )
     expect(created.listing).toBeNull()
+    expect(created.isPublic).toBe(false)
   })
 
   it('records whether other servers may take part', async () => {
@@ -111,17 +112,43 @@ describe('createChannel', () => {
     expect(fake.created[0]).not.toHaveProperty('initial_state')
   })
 
-  it('creates the channel and says so when the server will not list it', async () => {
-    // Plenty of servers allow nobody to list a channel, some on purpose. The
-    // channel works; it must not look like a failure — and it must not look
-    // like a success that everybody else can see either. Synapse answers a
-    // refusal with a 403 whose code is M_UNKNOWN.
+  it('makes a channel the server will not list invite-only, rather than leave it hidden', async () => {
+    // A public channel nobody can find is neither public nor secret. Synapse
+    // answers a refusal with a 403 whose code is M_UNKNOWN.
     const fake = fakeClient()
     refuseListing(fake, { httpStatus: 403, errcode: 'M_UNKNOWN' })
 
     await expect(
       createChannel(fake.client, { name: 'open', isPublic: true, federate: true, encrypted: false }),
-    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'not-allowed' })
+    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'not-allowed', isPublic: false })
+    expect(fake.state).toEqual([
+      { roomId: '!created:example.org', type: 'm.room.join_rules', content: { join_rule: 'invite' } },
+    ])
+  })
+
+  it('leaves the channel public when listing only failed, since asking again may work', async () => {
+    const fake = fakeClient()
+    refuseListing(fake, new Error('network down'))
+
+    await expect(
+      createChannel(fake.client, { name: 'open', isPublic: true, federate: true, encrypted: false }),
+    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'failed', isPublic: true })
+    expect(fake.state).toEqual([])
+  })
+
+  it('says the channel is still public when even closing it was refused', async () => {
+    // What the room is, not what was hoped for: the person has to be told
+    // that it is open and unlisted, because nothing else will say so.
+    const fake = fakeClient()
+    refuseListing(fake, { httpStatus: 403 })
+    ;(fake.client as unknown as { sendStateEvent: () => Promise<void> })
+      .sendStateEvent = () => Promise.reject(new Error('no'))
+
+    const created = await createChannel(
+      fake.client,
+      { name: 'open', isPublic: true, federate: true, encrypted: false },
+    )
+    expect(created).toMatchObject({ listing: 'not-allowed', isPublic: true })
   })
 })
 
