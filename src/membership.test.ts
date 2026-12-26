@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { acceptInvite, describeInvite, inviteToRoom, leaveOrArchive } from './membership.js'
-import { fakeClient, fakeListedRoom } from './test/fakes.js'
+import { fakeClient, fakeListedRoom, fakeRoom } from './test/fakes.js'
 
 describe('inviteToRoom', () => {
   it('invites a bare name on the user\'s own server', async () => {
@@ -13,6 +13,47 @@ describe('inviteToRoom', () => {
     const fake = fakeClient()
     await inviteToRoom(fake.client, '!a:example.org', '@carol:other.org', 'example.org')
     expect(fake.actions).toEqual(['invite @carol:other.org to !a:example.org'])
+  })
+
+  it('leaves the room\'s own rule alone when no choice is made', async () => {
+    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+
+    await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org')
+    expect(fake.state).toEqual([])
+  })
+
+  it('sets the history rule before it invites anybody', async () => {
+    // The order is the point. `client.invite` reads the rule as it stands at
+    // that moment to decide whether the newcomer is sent the keys to what
+    // was said before them. Setting it afterwards decides nothing.
+    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+
+    await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'from-join')
+
+    expect(fake.actions).toEqual([
+      'state !a:example.org m.room.history_visibility',
+      'invite @bob:example.org to !a:example.org',
+    ])
+  })
+
+  it('invites nobody when the rule cannot be written', async () => {
+    // Inviting anyway would hand over the past to somebody the person was
+    // trying to keep it from, and that cannot be taken back.
+    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+    const refuse = new Error('M_FORBIDDEN')
+    ;(fake.client as unknown as { sendStateEvent: () => Promise<never> }).sendStateEvent =
+      () => Promise.reject(refuse)
+
+    await expect(inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'from-join'))
+      .rejects.toThrow('M_FORBIDDEN')
+    expect(fake.actions).toEqual([])
+  })
+
+  it('still invites when the room already has the chosen rule', async () => {
+    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+
+    await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'everything')
+    expect(fake.actions).toEqual(['invite @bob:example.org to !a:example.org'])
   })
 })
 

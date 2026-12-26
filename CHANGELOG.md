@@ -35,9 +35,32 @@ client, the archivar — not which files moved.
   that later assignments to `client.cryptoCallbacks` never reach. The failure surfaces
   far away, as `No getSecretStorageKey callback supplied` thrown from a call that looks
   unrelated — which is exactly how it was found.
+- **How much of a channel's past a newcomer is given.** A new `history` module:
+  `roomHistoryChoice` reads the room's rule, `mayChooseHistory` says whether this
+  person may change it, `setHistoryChoice` writes it, and `historyOptions` gathers
+  what an invitation screen needs in order to ask the question honestly.
+  `historyReach` carries the part that is easy to get wrong. Matrix applies
+  `m.room.history_visibility` at the point an event is *sent*, so changing it
+  cannot take an existing backlog away from anyone — the specification says so
+  outright. In an *encrypted* room it comes out the other way round: the server
+  only ever had ciphertext, the keys are what make it readable, and the keys are
+  sent at the inviter's discretion. So the choice is real there, and reaches
+  backwards. Offer it where it means something; say what is true where it does not.
+- `canHandOverPastKeys`, which answers whether this device is vouched for by its
+  owner's cross-signing identity. That is the undocumented condition for the key
+  bundle an invitation carries: without it the engine declines in a log line, the
+  invitation succeeds, and the newcomer finds a wall of messages they cannot open
+  with nothing to say why.
 
 ### Changed
 
+- **`inviteToRoom` takes an optional history choice**, and writes it *before* it
+  invites anybody. `client.invite` reads the room's rule as it stands at that
+  moment to decide whether to hand the newcomer the keys to what was said before
+  them, so setting it afterwards decides nothing. If the rule cannot be written —
+  an ordinary member may invite a colleague but usually may not change a room's
+  state — it invites nobody rather than handing over a past that somebody was
+  deliberately holding back.
 - **There is no longer a function that stores an access token.** Breaking.
   `loadSession`, `saveSession` and `clearSession` are replaced by `loadIdentity`,
   `saveIdentity` and `clearIdentity`, which keep three things between visits — which
