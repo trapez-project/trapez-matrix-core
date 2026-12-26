@@ -28,16 +28,25 @@ const store = {
   set: (k, v) => memory.set(k, v),
   remove: (k) => memory.delete(k),
 }
-const session = {
+const identity = {
   homeserver: 'https://example.org',
   userId: '@alice:example.org',
-  accessToken: 'token',
   deviceId: 'DEVICE',
 }
-core.saveSession(store, session)
-assert.deepEqual(core.loadSession(store), session)
-core.clearSession(store)
-assert.equal(core.loadSession(store), null)
+core.saveIdentity(store, identity)
+assert.deepEqual(core.loadIdentity(store), identity)
+
+// Nothing a caller passes can put a credential in the store. Checked here as
+// well as in the unit tests, because this is the file that runs the published
+// package rather than the source.
+core.saveIdentity(store, { ...identity, accessToken: 'token' })
+assert.ok(![...memory.values()].includes('token'))
+
+// And whatever an older version left in there is taken out.
+memory.set(core.ABANDONED_TOKEN_KEY, 'syt_old_token')
+core.clearIdentity(store)
+assert.equal(core.loadIdentity(store), null)
+assert.equal(memory.size, 0)
 
 // Search and notifications decide things without a server and without a
 // screen, which is exactly what the archivar will need of them.
