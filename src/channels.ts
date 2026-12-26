@@ -43,11 +43,67 @@ export interface NewChannel {
   encrypted: boolean
 }
 
-/** Creates a channel and returns its room id. */
+/**
+ * What became of asking for a channel to be listed in the server's directory —
+ * the list that Browse Channels shows to everybody who is not in it yet.
+ *
+ * - `listed`: anybody on the server can find it now.
+ * - `not-allowed`: the server said no. Synapse says no to everybody unless
+ *   its administrator has allowed it in `room_list_publication_rules`: no
+ *   rules at all means nothing may be listed, and an explicit `deny` means
+ *   the same on purpose. Nothing the person can change.
+ * - `failed`: anything else. The channel is fine; asking again may work.
+ */
+export type DirectoryListing = 'listed' | 'not-allowed' | 'failed'
+
+export interface CreatedChannel {
+  roomId: string
+  /**
+   * For a public channel, what became of listing it; `null` for a private
+   * one, which is never offered to the directory.
+   */
+  listing: DirectoryListing | null
+}
+
+function isRefusal(err: unknown): boolean {
+  const e = err as { httpStatus?: unknown; errcode?: unknown } | null
+  // Synapse refuses a listing with a 403 whose code is `M_UNKNOWN`, not
+  // `M_FORBIDDEN`: the status is the part that can be relied on.
+  return e?.httpStatus === 403 || e?.errcode === 'M_FORBIDDEN'
+}
+
+/**
+ * Asks for a channel to be listed in the server's directory.
+ *
+ * Never throws: the channel exists and works whatever the answer, and a
+ * refusal is information for the person, not an error for the code.
+ */
+export async function listInDirectory(
+  client: MatrixClient,
+  roomId: string,
+): Promise<DirectoryListing> {
+  try {
+    await client.setRoomDirectoryVisibility(roomId, Visibility.Public)
+    return 'listed'
+  } catch (err) {
+    return isRefusal(err) ? 'not-allowed' : 'failed'
+  }
+}
+
+/**
+ * Creates a channel, and says whether it could be listed.
+ *
+ * **Why the listing is reported and not just logged.** Until it was, a
+ * refusal went to the console and nowhere else. On the test instance a
+ * public channel was created on a laptop, listed for its creator — Browse
+ * Channels also shows channels the user is in — and invisible from the
+ * phone of the next person, with nothing on either screen to say why. A
+ * homeserver working exactly as configured looked like a broken client.
+ */
 export async function createChannel(
   client: MatrixClient,
   { name, topic, isPublic, federate, encrypted }: NewChannel,
-): Promise<string> {
+): Promise<CreatedChannel> {
   const aliasName = aliasFromName(name)
   const { room_id: roomId } = await client.createRoom({
     name,
@@ -61,20 +117,10 @@ export async function createChannel(
     ...(encrypted ? { initial_state: [encryptedInitialState()] } : {}),
   })
 
-  if (isPublic) {
-    try {
-      await client.setRoomDirectoryVisibility(roomId, Visibility.Public)
-    } catch (err) {
-      // Some servers only let an administrator publish to the directory. The
-      // channel exists and works either way; it is simply not browsable.
-      console.warn(
-        '[createChannel] could not publish to the room directory (the server may require an admin):',
-        err,
-      )
-    }
-  }
-
-  return roomId
+  // Asked for separately: newer Synapse does not put a room in the directory
+  // just because it was created public, and when publishing is not allowed
+  // it creates the room anyway and says nothing.
+  return { roomId, listing: isPublic ? await listInDirectory(client, roomId) : null }
 }
 
 /**
@@ -124,6 +170,10 @@ export async function listPublicRooms(client: MatrixClient): Promise<PublicRoom[
     const joinRule = room.currentState
       .getStateEvents('m.room.join_rules', '')
       ?.getContent()?.join_rule as string | undefined
+    // Open to anybody, and still not in the directory: whoever is not in it
+    // cannot find it. Said so, because otherwise the person who made it sees
+    // it here and has no way to know that nobody else does.
+    const unlisted = joinRule === 'public'
 
     rooms.push({
       roomId: room.roomId,
@@ -135,6 +185,18 @@ export async function listPublicRooms(client: MatrixClient): Promise<PublicRoom[
       alias: undefined,
       alreadyJoined: true,
       isPrivate: joinRule === 'invite',
+      ...(unlisted
+        ? {
+            unlisted: true,
+            // Synapse's own test: could this person change the channel's
+            // address? A server administrator may as well, which this cannot
+            // see; the server's answer settles that case.
+            canList: room.currentState.maySendStateEvent(
+              'm.room.canonical_alias',
+              client.getUserId() ?? '',
+            ),
+          }
+        : {}),
     })
   }
 

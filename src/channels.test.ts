@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aliasFromName, createChannel, listPublicRooms } from './channels.js'
+import { aliasFromName, createChannel, listInDirectory, listPublicRooms } from './channels.js'
 import { fakeClient, fakeListedRoom } from './test/fakes.js'
 
 describe('aliasFromName', () => {
@@ -50,6 +50,13 @@ describe('createChannel', () => {
     expect(fake.actions).toContain('publish')
   })
 
+  it('says the public channel was listed when the server agreed', async () => {
+    const fake = fakeClient()
+    await expect(
+      createChannel(fake.client, { name: 'general', isPublic: true, federate: true, encrypted: false }),
+    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'listed' })
+  })
+
   it('makes a private channel invite-only, and does not publish it', async () => {
     const fake = fakeClient()
     await createChannel(fake.client, { name: 'secret', isPublic: false, federate: true, encrypted: true })
@@ -59,6 +66,15 @@ describe('createChannel', () => {
       preset: 'private_chat',
     })
     expect(fake.actions).not.toContain('publish')
+  })
+
+  it('reports no listing at all for a private channel, which was never offered', async () => {
+    const fake = fakeClient()
+    const created = await createChannel(
+      fake.client,
+      { name: 'secret', isPublic: false, federate: true, encrypted: true },
+    )
+    expect(created.listing).toBeNull()
   })
 
   it('records whether other servers may take part', async () => {
@@ -95,16 +111,54 @@ describe('createChannel', () => {
     expect(fake.created[0]).not.toHaveProperty('initial_state')
   })
 
-  it('still returns the new room when publishing is refused', async () => {
-    // Plenty of servers only let an administrator publish. The channel works;
-    // it is just not browsable, and that must not look like a failure.
+  it('creates the channel and says so when the server will not list it', async () => {
+    // Plenty of servers allow nobody to list a channel, some on purpose. The
+    // channel works; it must not look like a failure — and it must not look
+    // like a success that everybody else can see either. Synapse answers a
+    // refusal with a 403 whose code is M_UNKNOWN.
     const fake = fakeClient()
-    ;(fake.client as unknown as { setRoomDirectoryVisibility: () => Promise<void> })
-      .setRoomDirectoryVisibility = () => Promise.reject(new Error('M_FORBIDDEN'))
+    refuseListing(fake, { httpStatus: 403, errcode: 'M_UNKNOWN' })
 
     await expect(
       createChannel(fake.client, { name: 'open', isPublic: true, federate: true, encrypted: false }),
-    ).resolves.toBe('!created:example.org')
+    ).resolves.toEqual({ roomId: '!created:example.org', listing: 'not-allowed' })
+  })
+})
+
+function refuseListing(fake: ReturnType<typeof fakeClient>, err: unknown): void {
+  ;(fake.client as unknown as { setRoomDirectoryVisibility: () => Promise<void> })
+    .setRoomDirectoryVisibility = () => Promise.reject(err)
+}
+
+describe('listInDirectory', () => {
+  it('lists the channel when the server agrees', async () => {
+    const fake = fakeClient()
+    await expect(listInDirectory(fake.client, '!a:example.org')).resolves.toBe('listed')
+    expect(fake.actions).toContain('publish')
+  })
+
+  it('reads a 403 as the server not allowing it, whatever the code says', async () => {
+    const fake = fakeClient()
+    refuseListing(fake, { httpStatus: 403, errcode: 'M_UNKNOWN' })
+    await expect(listInDirectory(fake.client, '!a:example.org')).resolves.toBe('not-allowed')
+  })
+
+  it('reads M_FORBIDDEN as a refusal too, where no status came with it', async () => {
+    const fake = fakeClient()
+    refuseListing(fake, { errcode: 'M_FORBIDDEN' })
+    await expect(listInDirectory(fake.client, '!a:example.org')).resolves.toBe('not-allowed')
+  })
+
+  it('tells a refusal from a failure, which asking again might mend', async () => {
+    const fake = fakeClient()
+    refuseListing(fake, new Error('network down'))
+    await expect(listInDirectory(fake.client, '!a:example.org')).resolves.toBe('failed')
+  })
+
+  it('does not mistake a server error for a refusal', async () => {
+    const fake = fakeClient()
+    refuseListing(fake, { httpStatus: 500, errcode: 'M_UNKNOWN' })
+    await expect(listInDirectory(fake.client, '!a:example.org')).resolves.toBe('failed')
   })
 })
 
@@ -198,5 +252,41 @@ describe('listPublicRooms', () => {
     })
 
     expect(await listPublicRooms(fake.client)).toHaveLength(1)
+  })
+
+  it('marks a public channel the user is in that the directory does not list', async () => {
+    // The test instance's case exactly: listed for its creator, invisible to
+    // everybody else, and nothing on the creator's screen to say so.
+    const fake = fakeClient({
+      allRooms: [fakeListedRoom({ roomId: '!g:example.org', name: 'general', joinRule: 'public' })],
+    })
+
+    const [room] = await listPublicRooms(fake.client)
+    expect(room).toMatchObject({ roomId: '!g:example.org', unlisted: true, canList: true })
+  })
+
+  it('says whether this person may ask for it to be listed', async () => {
+    const fake = fakeClient({
+      allRooms: [fakeListedRoom({ joinRule: 'public', maySend: ['m.room.message'] })],
+    })
+
+    expect((await listPublicRooms(fake.client))[0].canList).toBe(false)
+  })
+
+  it('does not call a private channel unlisted, since nobody should find it', async () => {
+    const fake = fakeClient({
+      allRooms: [fakeListedRoom({ joinRule: 'invite' })],
+    })
+
+    expect((await listPublicRooms(fake.client))[0]).not.toHaveProperty('unlisted')
+  })
+
+  it('does not call a channel unlisted when the directory has it', async () => {
+    const fake = fakeClient({
+      directory: [{ room_id: '!a:example.org', name: 'general', num_joined_members: 3 }],
+      allRooms: [fakeListedRoom({ roomId: '!a:example.org', joinRule: 'public' })],
+    })
+
+    expect((await listPublicRooms(fake.client))[0]).not.toHaveProperty('unlisted')
   })
 })

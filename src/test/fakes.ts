@@ -342,6 +342,7 @@ export function fakeListedRoom({
   archived = false,
   members = {},
   allMembers,
+  maySend,
 }: {
   roomId?: string
   name?: string
@@ -350,6 +351,8 @@ export function fakeListedRoom({
   isGroupDm?: boolean
   explicitName?: string
   joinRule?: string
+  /** State event types the user may send; everything when left out. */
+  maySend?: string[]
   topic?: string
   memberCount?: number
   /** Whether this room has been put out of sight. */
@@ -383,6 +386,7 @@ export function fakeListedRoom({
         const content = state[type]
         return content === undefined ? null : { getContent: () => content }
       },
+      maySendStateEvent: (type: string) => maySend === undefined || maySend.includes(type),
     },
   } as unknown as Room
 }

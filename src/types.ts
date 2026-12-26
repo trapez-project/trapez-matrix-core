@@ -78,6 +78,19 @@ export interface PublicRoom {
   alias?: string
   alreadyJoined: boolean
   isPrivate?: boolean
+  /**
+   * A channel anybody may join that is missing from the server's directory,
+   * so nobody who is not in it already can find it. Only ever set for a
+   * channel the user is in: those are the only rooms the client can see
+   * without the directory.
+   */
+  unlisted?: boolean
+  /**
+   * For an unlisted channel: whether this person may ask for it to be listed.
+   * Synapse lets anybody do it who could change the channel's address, which
+   * is a moderator by default.
+   */
+  canList?: boolean
 }
 
 export interface RoomMember {
