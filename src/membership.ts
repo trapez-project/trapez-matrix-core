@@ -1,19 +1,40 @@
 import { EventType } from 'matrix-js-sdk'
 import type { MatrixClient, Room } from 'matrix-js-sdk'
 import { normalizeUserId } from './ids.js'
+import { setHistoryChoice } from './history.js'
+import type { HistoryChoice } from './history.js'
 import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
 /**
  * Joining, leaving and inviting.
  */
 
-/** Invites somebody, by whatever form of their name was typed. */
+/**
+ * Invites somebody, by whatever form of their name was typed.
+ *
+ * The optional choice says how much of the room's past they are given, and
+ * the order here is the whole of why it is one function rather than two
+ * calls the caller makes in a row. `client.invite` reads the room's
+ * `m.room.history_visibility` *as it stands at that moment* to decide whether
+ * to send the newcomer a bundle of the keys to what was said before they
+ * arrived. Set it afterwards and the keys have already gone, or already not
+ * gone, under the old answer — and in an encrypted room those keys are the
+ * entire difference between the two choices. So: state first, invitation
+ * second, always.
+ *
+ * If the state cannot be written this throws without inviting anybody.
+ * Sending the invitation anyway would mean handing over the past when
+ * somebody asked for it to be held back, which is the one outcome here that
+ * cannot be taken back afterwards.
+ */
 export async function inviteToRoom(
   client: MatrixClient,
   roomId: string,
   userInput: string,
   serverName: string,
+  history?: HistoryChoice,
 ): Promise<void> {
+  if (history) await setHistoryChoice(client, roomId, history)
   await client.invite(roomId, normalizeUserId(userInput, serverName))
 }
 

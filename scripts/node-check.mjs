@@ -59,4 +59,20 @@ assert.deepEqual(core.describeNotification({ roomName: 'general', senderName: 'A
   body: 'New message from Anna',
 })
 
+// How much of a room's past a newcomer gets is read from room state alone,
+// with no browser and no crypto engine — the archivar has to be able to tell
+// what a room was handing out at any point without being a member's browser.
+const sharedRoom = {
+  currentState: {
+    getStateEvents: (type) =>
+      type === 'm.room.history_visibility'
+        ? { getContent: () => ({ history_visibility: 'shared' }) }
+        : null,
+    maySendStateEvent: () => false,
+  },
+}
+assert.equal(core.roomHistoryChoice(sharedRoom), 'everything')
+assert.equal(core.historyReach(sharedRoom), 'future-only')
+assert.equal(core.mayChooseHistory(sharedRoom, '@alice:example.org'), false)
+
 console.log('Node check passed: the library imports and works with no DOM in sight.')

@@ -109,6 +109,10 @@ export interface FakeRoomOptions {
   joinRule?: string
   /** Whether the room carries an `m.room.encryption` state event. */
   encrypted?: boolean
+  /** The `m.room.history_visibility` value, or none at all. */
+  historyVisibility?: string
+  /** State event types this user may send; all of them when absent. */
+  maySend?: string[]
   isSpace?: boolean
   memberCount?: number
   events?: MatrixEvent[]
@@ -125,6 +129,8 @@ export function fakeRoom(options: FakeRoomOptions = {}): Room {
     topic,
     joinRule = 'public',
     encrypted = false,
+    historyVisibility,
+    maySend,
     isSpace = false,
     memberCount = 2,
     events = [],
@@ -136,6 +142,8 @@ export function fakeRoom(options: FakeRoomOptions = {}): Room {
     'm.room.join_rules': { join_rule: joinRule },
     'm.room.topic': topic === undefined ? undefined : { topic },
     'm.room.encryption': encrypted ? { algorithm: 'm.megolm.v1.aes-sha2' } : undefined,
+    'm.room.history_visibility':
+      historyVisibility === undefined ? undefined : { history_visibility: historyVisibility },
   }
 
   return {
@@ -149,6 +157,7 @@ export function fakeRoom(options: FakeRoomOptions = {}): Room {
         const content = state[type]
         return content === undefined ? null : { getContent: () => content }
       },
+      maySendStateEvent: (type: string) => maySend === undefined || maySend.includes(type),
     },
     getMember: (userId: string) =>
       members[userId] === undefined && avatars[userId] === undefined
@@ -184,12 +193,19 @@ export interface FakeClientOptions {
   uploadUri?: string
   /** What `getUrlPreview` should answer with, or an error to throw. */
   preview?: Record<string, unknown> | Error
+  /**
+   * Whether this device's own identity is cross-signing verified, or
+   * `'no-crypto'` for a client with the engine switched off.
+   */
+  verified?: boolean | 'no-crypto'
 }
 
 export interface FakeClient {
   client: MatrixClient
   /** Everything `sendEvent` was called with, in order. */
   sent: SentEvent[]
+  /** Everything `sendStateEvent` was called with, in order. */
+  state: SentEvent[]
   /** Every file handed to `uploadContent`. */
   uploaded: File[]
   /** Display name and avatar as the client last set them. */
@@ -211,8 +227,10 @@ export function fakeClient(options: FakeClientOptions = {}): FakeClient {
     createdRoomId = '!created:example.org',
     uploadUri = 'mxc://example.org/upload',
     preview,
+    verified = true,
   } = options
   const sent: SentEvent[] = []
+  const state: SentEvent[] = []
   const uploaded: File[] = []
   const profile: { displayName?: string; avatarUrl?: string } = {}
   const actions: string[] = []
@@ -254,6 +272,17 @@ export function fakeClient(options: FakeClientOptions = {}): FakeClient {
       sent.push({ roomId, type, content })
       return { event_id: `$sent${sent.length}` }
     },
+    sendStateEvent: async (roomId: string, type: string, content: Record<string, unknown>) => {
+      state.push({ roomId, type, content })
+      // Also in `actions`, so a test can pin the order of a state change
+      // against an invitation that has to come after it.
+      actions.push(`state ${roomId} ${type}`)
+      return { event_id: `$state${state.length}` }
+    },
+    getCrypto: () =>
+      verified === 'no-crypto'
+        ? undefined
+        : { getUserVerificationStatus: async () => ({ isCrossSigningVerified: () => verified }) },
     uploadContent: async (file: File) => {
       uploaded.push(file)
       return { content_uri: uploadUri }
@@ -283,7 +312,7 @@ export function fakeClient(options: FakeClientOptions = {}): FakeClient {
     },
   } as unknown as MatrixClient
 
-  return { client, sent, uploaded, profile, actions, created, accountData }
+  return { client, sent, state, uploaded, profile, actions, created, accountData }
 }
 
 /** A room that reports these people as joined. */

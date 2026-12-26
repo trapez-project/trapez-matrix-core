@@ -25,6 +25,7 @@ code in Node, where there is no `window` to reach for.
 | `channels` | Creating a channel, reading the room directory |
 | `encryption` | Whether the homeserver can read a room, and how a room is created so that it cannot |
 | `membership` | Inviting, joining, leaving or hiding, and what a pending invitation says |
+| `history` | How much of a channel's past a newcomer is given, and how far that choice really reaches |
 | `dms` | Starting a conversation or a group conversation, and turning one into a channel |
 | `session` | Signing in, registering, signing out, and remembering who you are between visits |
 | `client` | Building a client, listening to the server, and deciding what each thing means |
