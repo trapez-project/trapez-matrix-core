@@ -22,11 +22,27 @@ describe('inviteToRoom', () => {
     expect(fake.state).toEqual([])
   })
 
+  /** A client whose room takes on what is written to it, as a sync would. */
+  function clientThatSettles(initial: string) {
+    let visibility = initial
+    const fake = fakeClient()
+    Object.assign(fake.client, {
+      getRoom: () => fakeRoom({ historyVisibility: visibility }),
+      sendStateEvent: async (roomId: string, type: string, content: Record<string, unknown>) => {
+        fake.state.push({ roomId, type, content })
+        fake.actions.push(`state ${roomId} ${type}`)
+        visibility = content.history_visibility as string
+        return { event_id: '$state' }
+      },
+    })
+    return fake
+  }
+
   it('sets the history rule before it invites anybody', async () => {
     // The order is the point. `client.invite` reads the rule as it stands at
     // that moment to decide whether the newcomer is sent the keys to what
     // was said before them. Setting it afterwards decides nothing.
-    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+    const fake = clientThatSettles('shared')
 
     await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'from-join')
 
@@ -50,7 +66,7 @@ describe('inviteToRoom', () => {
   })
 
   it('still invites when the room already has the chosen rule', async () => {
-    const fake = fakeClient({ rooms: { '!a:example.org': fakeRoom({ historyVisibility: 'shared' }) } })
+    const fake = clientThatSettles('shared')
 
     await inviteToRoom(fake.client, '!a:example.org', 'Bob', 'example.org', 'everything')
     expect(fake.actions).toEqual(['invite @bob:example.org to !a:example.org'])
