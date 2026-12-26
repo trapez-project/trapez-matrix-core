@@ -54,6 +54,23 @@ client, the archivar — not which files moved.
 
 ### Changed
 
+- **Breaking: `createChannel` returns `{ roomId, listing }` instead of the room id.**
+  `listing` says what became of putting a public channel in the server's directory:
+  `listed`, `not-allowed` or `failed`; `null` for a private channel, which is never
+  offered. Until now a refusal went to `console.warn` and nowhere else. On the test
+  instance that made a public channel visible to its creator — Browse Channels also
+  shows channels you are in — and invisible to everybody else, with nothing on either
+  screen to say why. The homeserver was working exactly as configured: Synapse lets
+  nobody list a room unless `room_list_publication_rules` allows it, and an empty rule
+  list allows nothing.
+
+  The new `listInDirectory(client, roomId)` asks again for a channel that exists, with
+  the same three answers. It never throws: the channel works whatever the answer.
+
+  `listPublicRooms` marks a public channel you are in that the directory does not have
+  as `unlisted`, with `canList` saying whether you may ask for it to be listed
+  (Synapse's own test: whether you could change the channel's address).
+
 - **`inviteToRoom` takes an optional history choice**, and writes it *before* it
   invites anybody. `client.invite` reads the room's rule as it stands at that
   moment to decide whether to hand the newcomer the keys to what was said before
