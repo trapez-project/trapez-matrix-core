@@ -7,6 +7,7 @@
  */
 
 import type { EncryptedFile } from './attachments.js'
+import type { BundledPreview } from './previews.js'
 
 export interface MatrixMessage {
   eventId: string
@@ -36,6 +37,12 @@ export interface MatrixMessage {
    * `attachments.ts`.
    */
   fileEncryption?: EncryptedFile
+  /**
+   * Link previews that came with the message: see `previews.ts`.
+   * `undefined` when it says nothing about previews; empty when its sender
+   * removed them on purpose.
+   */
+  linkPreviews?: BundledPreview[]
   fileName?: string
   mimeType?: string
   fileSize?: number
