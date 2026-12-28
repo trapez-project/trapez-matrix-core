@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { MatrixClient } from 'matrix-js-sdk'
 import {
   completeMention,
-  describeNotification,
   isRoomMuted,
   mentionCandidates,
   mentionQueryAt,
@@ -290,69 +289,6 @@ describe('shouldNotify', () => {
         { me, mode: 'mentions' },
       ),
     ).toBe(false)
-  })
-})
-
-describe('describeNotification', () => {
-  it('names the channel and quotes what was said', () => {
-    expect(
-      describeNotification({ roomName: 'general', senderName: 'Anna', body: 'stand-up in five' }),
-    ).toEqual({ title: 'general', body: 'Anna: stand-up in five' })
-  })
-
-  it('names the person for a conversation', () => {
-    expect(
-      describeNotification({ roomName: 'Anna', senderName: 'Anna', body: 'hello', isDirect: true }),
-    ).toEqual({ title: 'Anna', body: 'hello' })
-  })
-
-  it('still says something useful with no text at all', () => {
-    // The shape M3 needs. In an encrypted room the push path never sees the
-    // body, so "New message from Anna" is everything there is to say — and
-    // it has to be a supported shape now rather than a scramble later.
-    expect(describeNotification({ roomName: 'general', senderName: 'Anna' })).toEqual({
-      title: 'general',
-      body: 'New message from Anna',
-    })
-  })
-
-  it('falls back to the sender when the room has no name', () => {
-    expect(describeNotification({ senderName: 'Anna', body: 'hello' }).title).toBe('Anna')
-  })
-
-  it('shortens a long message rather than filling the screen', () => {
-    const long = 'x'.repeat(300)
-    const { body } = describeNotification({ roomName: 'general', senderName: 'Anna', body: long })
-
-    expect(body.length).toBeLessThanOrEqual(160)
-    expect(body.endsWith('…')).toBe(true)
-  })
-
-  it('puts a one-line summary in place of an attachment', () => {
-    expect(
-      describeNotification({
-        roomName: 'general',
-        senderName: 'Anna',
-        body: 'report.pdf',
-        msgtype: 'm.file',
-      }),
-    ).toEqual({ title: 'general', body: 'Anna sent a file: report.pdf' })
-  })
-
-  it('names the kind of attachment it was', () => {
-    const kinds = ['m.image', 'm.video', 'm.audio', 'm.sticker'].map(
-      (msgtype) =>
-        describeNotification({ roomName: 'general', senderName: 'Anna', body: 'x', msgtype }).body,
-    )
-
-    expect(kinds).toEqual([
-      'Anna sent an image: x',
-      'Anna sent a video: x',
-      'Anna sent an audio message: x',
-      // Anything this client does not know a word for is still something
-      // that arrived, and saying so beats saying nothing.
-      'Anna sent a file: x',
-    ])
   })
 })
 

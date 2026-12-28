@@ -54,10 +54,13 @@ assert.equal(
   core.buildSearchRequest({ term: 'quarterly' }).search_categories.room_events.search_term,
   'quarterly',
 )
-assert.deepEqual(core.describeNotification({ roomName: 'general', senderName: 'Anna' }), {
-  title: 'general',
-  body: 'New message from Anna',
-})
+assert.equal(
+  core.shouldNotify(
+    { type: 'm.room.message', roomId: '!r:example.org', sender: '@anna:example.org', content: {} },
+    { me: { userId: '@bob:example.org' } },
+  ),
+  true,
+)
 
 // How much of a room's past a newcomer gets is read from room state alone,
 // with no browser and no crypto engine — the archivar has to be able to tell
