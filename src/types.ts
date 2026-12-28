@@ -6,6 +6,8 @@
  * component should not have to know what an unsigned event looks like.
  */
 
+import type { EncryptedFile } from './attachments.js'
+
 export interface MatrixMessage {
   eventId: string
   roomId: string
@@ -20,7 +22,20 @@ export interface MatrixMessage {
   threadRootEventId?: string
   replyCount: number
   // Attachments: m.image / m.file / m.video / m.audio
+  /**
+   * The `mxc://` address of what the server stores. In an encrypted room that
+   * is ciphertext, and `fileEncryption` says how to open it.
+   */
   fileUrl?: string
+  /**
+   * How to open the attachment, when it was sent encrypted.
+   *
+   * Set for files from encrypted rooms, where the server holds only
+   * ciphertext: fetch `fileUrl` whole — the server cannot make a thumbnail of
+   * what it cannot read — and open it with `decryptAttachment`. See
+   * `attachments.ts`.
+   */
+  fileEncryption?: EncryptedFile
   fileName?: string
   mimeType?: string
   fileSize?: number

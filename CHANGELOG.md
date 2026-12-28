@@ -15,6 +15,18 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **Files for encrypted rooms are encrypted themselves.** A new `attachments` module:
+  `encryptAttachment` turns a file into ciphertext for the media repository plus the
+  key and counter block that go into the event; `decryptAttachment` checks the
+  ciphertext's hash and opens it; `encryptedFileOf` reads, and checks, the `file` an
+  event's content describes. The scheme is the specification's (AES-256-CTR, the key as
+  a JSON Web Key, a SHA-256 hash of the ciphertext), so what one client sends any other
+  can open — the tests check it against Node's own AES in both directions.
+
+  `MatrixMessage` gains `fileEncryption`, set when an attachment came encrypted; its
+  `fileUrl` is then the address of the ciphertext. The archivar needs both to open an
+  attachment rather than archive bytes nobody can read.
+
 - **Rooms can be created encrypted, and report whether they are.** A new
   `encryption` module: `isRoomEncrypted`, `encryptedInitialState`, and `roomMode`,
   which names the combination of who may join and whether the server can read along
