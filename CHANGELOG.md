@@ -222,6 +222,20 @@ client, the archivar — not which files moved.
   implementation, so an option named for encryption that configured none would mislead
   the next reader.
 
+### Removed
+
+- **`describeNotification`, and its type `NotificationText`.** The words of a
+  notification belong to the client, which has the reader's language; this
+  library has none, and every notification it wrote was English. It also read
+  any message type other than `m.text` as an attachment, so `/me waves` came
+  out as "Anna sent a file: waves", and a message the SDK could not decrypt as
+  "Anna sent a file: \*\* Unable to decrypt … \*\*". The chat client writes
+  its own since trapez-chat-client#106. `shouldNotify` and `mentionsUser` stay:
+  whether to announce something is a question about the event.
+
+  The module's description said `m.mentions` travels outside the ciphertext. It
+  does not: in an encrypted room it is encrypted with the rest of the content.
+
 ### Fixed
 
 - **An accepted invitation no longer loses the keys to the past.** `acceptInvite`
@@ -277,11 +291,11 @@ client, the archivar — not which files moved.
 
 - **`notifications`: being told about something.** `shouldNotify` decides
   whether an event is worth interrupting somebody for — not your own messages,
-  not an edit, not a muted room, not the room you are already looking at —
-  and `describeNotification` writes the words. Both work **without the message
-  text**, which is the shape an encrypted room needs: with no body to show,
-  the notification says "New message from Anna". That is an ordinary case
-  here, not something to be bolted on at M3.
+  not an edit, not a muted room, not the room you are already looking at. It
+  decides on the content the client hands it, so in an encrypted room it
+  decides about the message the client decrypted. (A `describeNotification`
+  that wrote the words was here too, and has been removed again; see
+  *Removed*.)
 
   The same module answers mentions: `mentionQueryAt` and `mentionCandidates`
   for an autocomplete, `completeMention` for picking one, and `mentionsUser`

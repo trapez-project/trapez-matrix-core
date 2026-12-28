@@ -5,19 +5,21 @@ import type { RoomMember } from './types.js'
 /**
  * Being told about something: mentions, what is worth announcing, and muting.
  *
- * None of this draws anything. Deciding *whether* to announce a message, and
- * *what* the announcement says, is a question about a Matrix event, so it is
- * answered here; putting the words on the screen is the client's job and the
- * archivar's non-job.
+ * None of this draws anything. Deciding *whether* to announce a message is a
+ * question about a Matrix event, so it is answered here; the announcement
+ * itself is the client's job and the archivar's non-job.
  *
- * **Built for encryption before there is any.** From M3 a room can be
- * encrypted, and then nothing on the push path — not the homeserver, not a
- * push gateway — ever sees the message text. A notification that needs the
- * text to exist would simply stop working. So `describeNotification` treats a
- * missing body as ordinary and says "New message from Anna", and
- * `shouldNotify` can decide about an `m.room.encrypted` event it cannot read.
- * Mentions are unaffected either way: `m.mentions` travels outside the
- * ciphertext.
+ * **In an encrypted room.** Nothing on the server's side of a push sees the
+ * message text there, and `m.mentions` is encrypted with the rest of the
+ * content, so the homeserver cannot tell whom a message names either. The
+ * client decides here about the message it has decrypted, which is why these
+ * functions take content rather than fetch it. One that could not be
+ * decrypted is the client's to hand over as empty content: the SDK puts an
+ * error message where its body was, and that is not something the sender
+ * wrote.
+ *
+ * What a notification *says* is the client's: it is read in the language of
+ * the interface, and this library has none.
  */
 
 /** How much somebody wants to hear. */
@@ -175,60 +177,6 @@ export function shouldNotify(
 
   if (mode === 'mentions') return mentionsUser(event.content, me)
   return true
-}
-
-const MAX_BODY = 160
-
-const ATTACHMENTS: Record<string, string> = {
-  'm.image': 'an image',
-  'm.video': 'a video',
-  'm.audio': 'an audio message',
-  'm.file': 'a file',
-}
-
-export interface NotificationText {
-  title: string
-  body: string
-}
-
-/**
- * The words of a notification.
- *
- * `body` is optional on purpose. In an encrypted room — M3 — there is no text
- * to show, and "New message from Anna" is all there is to say. That has to be
- * an ordinary case here rather than a special one bolted on later.
- */
-export function describeNotification({
-  roomName,
-  senderName,
-  body,
-  isDirect = false,
-  msgtype = 'm.text',
-}: {
-  roomName?: string
-  senderName: string
-  body?: string
-  isDirect?: boolean
-  msgtype?: string
-}): NotificationText {
-  const title = roomName || senderName
-  const text = body?.trim()
-
-  let line: string
-  if (text && msgtype !== 'm.text') {
-    line = `${senderName} sent ${ATTACHMENTS[msgtype] ?? 'a file'}: ${text}`
-  } else if (!text) {
-    line = `New message from ${senderName}`
-  } else if (isDirect) {
-    line = text
-  } else {
-    line = `${senderName}: ${text}`
-  }
-
-  return {
-    title,
-    body: line.length > MAX_BODY ? `${line.slice(0, MAX_BODY - 1)}…` : line,
-  }
 }
 
 // ---------------------------------------------------------------------------
