@@ -15,6 +15,20 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **Link previews that travel with the message.** A new `previews` module reads and
+  writes `com.beeper.linkpreviews`, the field Beeper's bridges and clients use: a
+  preview fetched once by its sender and sent inside the message, encrypted with it in
+  an encrypted room, picture included (`beeper:image:encryption`). `bundledPreviewsOf`
+  tells a message that says nothing about previews (`undefined`) from one whose sender
+  removed them (`[]`), and leaves out what is not well formed — no web address to belong
+  to, a picture outside the media repository. `previewFor` finds the preview of one link
+  of the message and no other, so a card cannot sit under a link it does not belong to.
+  `MatrixMessage` gains `linkPreviews`.
+
+  A bundled preview says what its sender says the page is. A consumer should show one
+  only under its own link, take the site's name from that link rather than from the
+  card, and say whose preview it is.
+
 - **Files for encrypted rooms are encrypted themselves.** A new `attachments` module:
   `encryptAttachment` turns a file into ciphertext for the media repository plus the
   key and counter block that go into the event; `decryptAttachment` checks the
