@@ -118,13 +118,30 @@ export interface SessionOptions {
 }
 
 /**
+ * How long the server may hold a sync request open when there is nothing new.
+ *
+ * Below thirty seconds on purpose, and not by a little. A long-poll that sits
+ * idle sends no byte until the server answers, and firewalls on the way drop
+ * an idle stream after about thirty seconds — found on the test instance,
+ * where every idle poll was answered after 30.003 seconds by Synapse and the
+ * answer never reached the browser. Each one then failed, was retried from the
+ * same point, and the screen went stale for as long as nobody wrote anything.
+ * The SDK's default is exactly thirty seconds, which is the worst place to be.
+ *
+ * Twenty seconds costs one extra empty request a minute per device.
+ */
+export const SYNC_POLL_TIMEOUT_MS = 20_000
+
+/**
  * Builds a client for a session, wires it up, and starts it syncing.
  *
  * Resolves once the first sync request is away, not once it has come back:
  * `synced` says when there is something to show.
  *
- * `startClient` opens the stores itself, so a store handed in here needs no
- * separate startup call.
+ * A store handed in here has to be opened (`IndexedDBStore.startup`) by the
+ * caller after the client is built and before `beforeSync` returns:
+ * `startClient` does not open it, and the store cannot be opened before it
+ * belongs to a client. See `beforeSync`.
  */
 export async function startSession(
   session: Session,
@@ -212,7 +229,7 @@ export async function startSession(
 
   await options.beforeSync?.(client)
 
-  await client.startClient({ initialSyncLimit: 30 })
+  await client.startClient({ initialSyncLimit: 30, pollTimeout: SYNC_POLL_TIMEOUT_MS })
   return client
 }
 

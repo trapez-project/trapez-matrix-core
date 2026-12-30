@@ -238,6 +238,15 @@ client, the archivar — not which files moved.
 
 ### Fixed
 
+- **A sync that sits idle is answered before firewalls drop it.** `startSession`
+  asks the server to answer a sync with nothing new after 20 seconds
+  (`SYNC_POLL_TIMEOUT_MS`) instead of the SDK's 30. Firewalls on the way drop an
+  idle stream at about thirty seconds: on the test instance Synapse answered
+  every idle poll after 30.003 seconds, the answer never arrived, and the
+  client retried from the same point for as long as nobody wrote anything.
+- **The note on stores says what is true.** `startSession`'s description said
+  `startClient` opens a store handed in. It does not; the caller opens it,
+  after the client is built and before `beforeSync` returns.
 - **An accepted invitation no longer loses the keys to the past.** `acceptInvite`
   waits until the client's own store knows the room before it joins. The SDK
   announces a new invitation one line before it files the room away, and it works

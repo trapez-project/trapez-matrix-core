@@ -20,6 +20,7 @@ vi.mock('matrix-js-sdk', async (importActual) => {
 })
 
 const calls: string[] = []
+const pollTimeouts: Array<number | undefined> = []
 let joinFails = false
 
 const fake = {
@@ -29,8 +30,9 @@ const fake = {
     emitted.handlers.set(event, list)
     return fake
   },
-  startClient: vi.fn(async (opts: { initialSyncLimit: number }) => {
+  startClient: vi.fn(async (opts: { initialSyncLimit: number; pollTimeout?: number }) => {
     calls.push(`start ${opts.initialSyncLimit}`)
+    pollTimeouts.push(opts.pollTimeout)
   }),
   deleteRoomTag: vi.fn(async (roomId: string, tag: string) => {
     calls.push(`untag ${roomId} ${tag}`)
@@ -54,7 +56,7 @@ async function emit(event: string, ...args: unknown[]) {
 }
 
 const { ClientEvent, RoomEvent, SyncState, createClient } = await import('matrix-js-sdk')
-const { getOwnProfile, shouldUnarchive, startSession } = await import('./client.js')
+const { SYNC_POLL_TIMEOUT_MS, getOwnProfile, shouldUnarchive, startSession } = await import('./client.js')
 
 const SESSION = {
   homeserver: 'https://example.org',
@@ -104,6 +106,7 @@ function spyEvents() {
 beforeEach(() => {
   emitted.handlers.clear()
   calls.length = 0
+  pollTimeouts.length = 0
   joinFails = false
 })
 
@@ -142,6 +145,14 @@ describe('startSession', () => {
   it('starts syncing with a bounded first sync', async () => {
     await startSession(SESSION, spyEvents())
     expect(calls).toContain('start 30')
+  })
+
+  it('asks the server to answer an idle sync well inside thirty seconds', async () => {
+    // Firewalls drop an idle stream at about thirty seconds, and the SDK's
+    // default poll is exactly that: every idle answer was lost on the way.
+    await startSession(SESSION, spyEvents())
+    expect(pollTimeouts).toEqual([SYNC_POLL_TIMEOUT_MS])
+    expect(SYNC_POLL_TIMEOUT_MS).toBeLessThanOrEqual(20_000)
   })
 
   it('hands the store it was given to the client', async () => {
