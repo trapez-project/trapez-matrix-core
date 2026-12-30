@@ -148,8 +148,8 @@ describe('startSession', () => {
   })
 
   it('asks the server to answer an idle sync well inside thirty seconds', async () => {
-    // Firewalls drop an idle stream at about thirty seconds, and the SDK's
-    // default poll is exactly that: every idle answer was lost on the way.
+    // On the test instance every sync held for the SDK's thirty seconds was
+    // lost on the way, and every one answered sooner arrived.
     await startSession(SESSION, spyEvents())
     expect(pollTimeouts).toEqual([SYNC_POLL_TIMEOUT_MS])
     expect(SYNC_POLL_TIMEOUT_MS).toBeLessThanOrEqual(20_000)

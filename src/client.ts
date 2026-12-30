@@ -120,13 +120,14 @@ export interface SessionOptions {
 /**
  * How long the server may hold a sync request open when there is nothing new.
  *
- * Below thirty seconds on purpose, and not by a little. A long-poll that sits
- * idle sends no byte until the server answers, and firewalls on the way drop
- * an idle stream after about thirty seconds — found on the test instance,
- * where every idle poll was answered after 30.003 seconds by Synapse and the
- * answer never reached the browser. Each one then failed, was retried from the
- * same point, and the screen went stale for as long as nobody wrote anything.
- * The SDK's default is exactly thirty seconds, which is the worst place to be.
+ * Below thirty seconds on purpose, and not by a little. On the test instance
+ * Synapse answered every idle poll after 30.003 seconds, and none of those
+ * answers reached the browser; polls answered sooner arrived. Each lost one
+ * failed, was retried from the same point, and the screen went stale for as
+ * long as nobody wrote anything. What cut them is not established. A
+ * long-poll that sits idle sends no byte until the server answers, so
+ * anything on the way with an idle limit of about thirty seconds catches
+ * exactly the polls that wait the full thirty — the SDK's default.
  *
  * Twenty seconds costs one extra empty request a minute per device.
  */
