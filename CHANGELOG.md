@@ -243,8 +243,10 @@ client, the archivar — not which files moved.
   seconds (`SYNC_POLL_TIMEOUT_MS`) instead of the SDK's 30. On the test instance
   Synapse answered every idle poll after 30.003 seconds, the answer never
   arrived, and the client retried from the same point for as long as nobody
-  wrote anything; polls answered sooner came through. What ended the idle ones
-  is not established.
+  wrote anything; polls answered sooner came through. What ended those, over
+  HTTP/2, is not established. Over HTTP/3 one cause is: QUIC's idle timeout in
+  Caddy is also 30 seconds, and a 30-second poll races it. About one in five
+  lost on the test instance; no 20-second poll came near it.
 - **The note on stores says what is true.** `startSession`'s description said
   `startClient` opens a store handed in. It does not; the caller opens it,
   after the client is built and before `beforeSync` returns.
