@@ -120,16 +120,25 @@ export interface SessionOptions {
 /**
  * How long the server may hold a sync request open when there is nothing new.
  *
- * Below thirty seconds on purpose, and not by a little. On the test instance
- * Synapse answered every idle poll after 30.003 seconds, and none of those
- * answers reached the browser; polls answered sooner arrived. Each lost one
- * failed, was retried from the same point, and the screen went stale for as
- * long as nobody wrote anything. What cut them is not established. A
- * long-poll that sits idle sends no byte until the server answers, so
- * anything on the way with an idle limit of about thirty seconds catches
- * exactly the polls that wait the full thirty — the SDK's default.
+ * Below thirty seconds on purpose, and not by a little. A long-poll that sits
+ * idle sends no byte until the server answers, so anything on the way with an
+ * idle limit of thirty seconds catches exactly the polls that wait the full
+ * thirty — the SDK's default.
  *
- * Twenty seconds costs one extra empty request a minute per device.
+ * One such limit is known: HTTP/3. quic-go, the QUIC library in Caddy, closes
+ * a connection after 30 seconds in which no packet passed, and we found no
+ * setting that keeps a quiet one alive. On the test instance, of the
+ * 30-second polls over HTTP/3 that ran that long, about one in five lost the
+ * race: the proxy answered 504 at 30.000 seconds, logging "no recent network
+ * activity", and the browser saw a failed fetch. Not one 20-second poll came
+ * near it.
+ *
+ * Earlier, over HTTP/2, the same instance lost every idle poll Synapse
+ * answered after 30.003 seconds, while polls answered sooner arrived. What cut
+ * those is still not established; the twenty seconds avoid it as well.
+ *
+ * Do not raise this towards thirty. Twenty seconds costs one extra empty
+ * request a minute per device.
  */
 export const SYNC_POLL_TIMEOUT_MS = 20_000
 
