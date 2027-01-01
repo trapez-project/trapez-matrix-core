@@ -4,6 +4,7 @@ import {
   nameGroupDm,
   openOrCreateDm,
   openOrCreateGroupDm,
+  openOrCreateSelfRoom,
 } from './dms.js'
 import { fakeClient, fakeListedRoom } from './test/fakes.js'
 
@@ -98,6 +99,64 @@ describe('openOrCreateDm', () => {
     const full = fakeClient()
     await openOrCreateDm(full.client, ME, '@zoe:other.org')
     expect(full.created[0].invite).toEqual(['@zoe:other.org'])
+  })
+})
+
+describe('openOrCreateSelfRoom', () => {
+  it('makes an encrypted room with nobody else in it, and records it', async () => {
+    const fake = fakeClient({
+      direct: { [BOB]: ['!his:example.org'] },
+      createdRoomId: '!me:example.org',
+    })
+
+    expect(await openOrCreateSelfRoom(fake.client, ME)).toBe('!me:example.org')
+    expect(fake.created).toHaveLength(1)
+    // The server refuses an invitation to somebody who is already there.
+    expect(fake.created[0]).not.toHaveProperty('invite')
+    expect(fake.created[0].preset).toBe('private_chat')
+    expect(fake.created[0].initial_state).toEqual([
+      { type: 'm.room.encryption', state_key: '', content: { algorithm: 'm.megolm.v1.aes-sha2' } },
+    ])
+    expect(fake.accountData['m.direct']).toEqual({
+      [BOB]: ['!his:example.org'],
+      [ME]: ['!me:example.org'],
+    })
+  })
+
+  it('comes back to the one there is, hidden or not', async () => {
+    const fake = fakeClient({
+      direct: { [ME]: ['!me:example.org'] },
+      rooms: { '!me:example.org': fakeListedRoom({ roomId: '!me:example.org', memberCount: 1, archived: true }) },
+    })
+
+    expect(await openOrCreateSelfRoom(fake.client, ME)).toBe('!me:example.org')
+    expect(fake.created).toEqual([])
+    expect(fake.actions).toEqual(['untag !me:example.org chat.trapez.archived'])
+  })
+
+  it('does not come back to one that somebody else is in, or has left', async () => {
+    // Another client may have invited somebody into it. Notes meant for
+    // nobody else must not land there.
+    const fake = fakeClient({
+      direct: { [ME]: ['!left:example.org', '!shared:example.org'] },
+      rooms: {
+        '!left:example.org': fakeListedRoom({ roomId: '!left:example.org', memberCount: 1, membership: 'leave' }),
+        '!shared:example.org': fakeListedRoom({ roomId: '!shared:example.org', memberCount: 2 }),
+      },
+      createdRoomId: '!fresh:example.org',
+    })
+
+    expect(await openOrCreateSelfRoom(fake.client, ME)).toBe('!fresh:example.org')
+    expect(fake.accountData['m.direct']).toEqual({
+      [ME]: ['!left:example.org', '!shared:example.org', '!fresh:example.org'],
+    })
+  })
+
+  it('is where a direct message to oneself goes', async () => {
+    const fake = fakeClient({ createdRoomId: '!me:example.org' })
+
+    expect(await openOrCreateDm(fake.client, ME, 'alice')).toBe('!me:example.org')
+    expect(fake.created[0]).not.toHaveProperty('invite')
   })
 })
 
