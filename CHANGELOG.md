@@ -15,6 +15,12 @@ client, the archivar — not which files moved.
 
 ### Added
 
+- **A conversation with oneself.** `openOrCreateSelfRoom` opens an encrypted room
+  nobody else is in, or makes one, and `sortRooms` marks it `isSelf`. It is recorded in
+  `m.direct` under the person's own ID. The mark goes as soon as somebody else joins or
+  is invited. `openOrCreateDm` with one's own name leads there too; before, it asked
+  the homeserver to invite somebody who was already in the room.
+
 - **Link previews that travel with the message.** A new `previews` module reads and
   writes `com.beeper.linkpreviews`, the field Beeper's bridges and clients use: a
   preview fetched once by its sender and sent inside the message, encrypted with it in

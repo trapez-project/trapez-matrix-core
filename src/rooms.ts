@@ -65,6 +65,17 @@ export interface SortedRooms {
 }
 
 /**
+ * Whether a room listed in `m.direct` under this person's own ID is a note to
+ * themselves: they are in it, and nobody else is or has been invited.
+ *
+ * `m.direct` alone is not enough. Any client may invite somebody into such a
+ * room, and from then on what is written there is no longer for nobody else.
+ */
+export function isSelfRoom(room: Room): boolean {
+  return room.getMyMembership() === 'join' && room.getInvitedAndJoinedMemberCount() === 1
+}
+
+/**
  * Every joined room, sorted into spaces, channels and conversations.
  *
  * Three rules decide where a room goes, and all three are this client's own:
@@ -103,7 +114,11 @@ export function sortRooms(client: MatrixClient): SortedRooms {
     conversations: [
       ...joined
         .filter((r) => dmIds.has(r.roomId) && visible(r))
-        .map((r) => ({ ...mapRoom(r), dmPeerUserId: peerByRoom[r.roomId] })),
+        .map((r) => ({
+          ...mapRoom(r),
+          dmPeerUserId: peerByRoom[r.roomId],
+          ...(peerByRoom[r.roomId] === myUserId && isSelfRoom(r) ? { isSelf: true } : {}),
+        })),
       ...joined
         .filter((r) => groupDmIds.has(r.roomId) && visible(r))
         .map((r) => ({ ...mapRoom(r), name: groupDmName(r, myUserId), isGroupDm: true })),

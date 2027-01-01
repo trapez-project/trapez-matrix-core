@@ -2,6 +2,7 @@ import { EventType, Preset, Visibility } from 'matrix-js-sdk'
 import type { MatrixClient } from 'matrix-js-sdk'
 import { encryptedInitialState } from './encryption.js'
 import { normalizeUserId, serverOf } from './ids.js'
+import { isSelfRoom } from './rooms.js'
 import { ARCHIVED_TAG, GROUP_DM_MARKER } from './tags.js'
 
 /**
@@ -50,6 +51,7 @@ export async function openOrCreateDm(
   options: ConversationOptions = {},
 ): Promise<string> {
   const targetUserId = normalizeUserId(userInput, serverOf(myUserId))
+  if (targetUserId === myUserId) return openOrCreateSelfRoom(client, myUserId, options)
   const direct = directData(client)
   const existing = direct[targetUserId]
 
@@ -87,6 +89,41 @@ export async function openOrCreateDm(
   })
 
   await client.setAccountData(EventType.Direct, { ...direct, [targetUserId]: [roomId] })
+  return roomId
+}
+
+/**
+ * Opens the conversation a person has with nobody but themselves, starting it
+ * if there is none. Returns the room.
+ *
+ * It is listed in `m.direct` under their own ID, which is how Element records
+ * the same thing, so either client finds the other's. A room somebody else
+ * has got into is passed over: see `isSelfRoom`.
+ *
+ * Nobody is invited. The homeserver refuses an invitation to somebody who is
+ * already in the room, which is what `openOrCreateDm` would have sent.
+ */
+export async function openOrCreateSelfRoom(
+  client: MatrixClient,
+  myUserId: string,
+  options: ConversationOptions = {},
+): Promise<string> {
+  const direct = directData(client)
+  const existing = direct[myUserId] ?? []
+
+  for (const roomId of [...existing].reverse()) {
+    const room = client.getRoom(roomId)
+    if (!room || !isSelfRoom(room)) continue
+    if (room.tags?.[ARCHIVED_TAG]) await client.deleteRoomTag(roomId, ARCHIVED_TAG)
+    return roomId
+  }
+
+  const { room_id: roomId } = await client.createRoom({
+    preset: Preset.PrivateChat,
+    visibility: Visibility.Private,
+    initial_state: conversationState(options),
+  })
+  await client.setAccountData(EventType.Direct, { ...direct, [myUserId]: [...existing, roomId] })
   return roomId
 }
 

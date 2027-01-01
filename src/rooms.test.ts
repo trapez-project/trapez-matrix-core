@@ -72,6 +72,21 @@ describe('sortRooms', () => {
   const BOB = '@bob:example.org'
   const CAROL = '@carol:example.org'
 
+  it('marks the room a person has with nobody but themselves', () => {
+    const conversations = (memberCount: number) => sortRooms(fakeClient({
+      direct: { [ME]: ['!me:example.org'], [BOB]: ['!dm:example.org'] },
+      allRooms: [
+        fakeListedRoom({ roomId: '!me:example.org', memberCount }),
+        // Bob left: one person in it, and still not a note to oneself.
+        fakeListedRoom({ roomId: '!dm:example.org', memberCount: 1 }),
+      ],
+    }).client).conversations.map((r) => [r.roomId, r.isSelf])
+
+    expect(conversations(1)).toEqual([['!me:example.org', true], ['!dm:example.org', undefined]])
+    // Invited or joined, a second person makes it an ordinary conversation.
+    expect(conversations(2)).toEqual([['!me:example.org', undefined], ['!dm:example.org', undefined]])
+  })
+
   it('puts spaces, channels and conversations in their own lists', () => {
     const fake = fakeClient({
       direct: { [BOB]: ['!dm:example.org'] },

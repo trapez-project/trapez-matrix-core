@@ -375,6 +375,7 @@ export function fakeListedRoom({
     getMyMembership: () => membership,
     isSpaceRoom: () => isSpace,
     getJoinedMemberCount: () => memberCount,
+    getInvitedAndJoinedMemberCount: () => memberCount,
     getJoinedMembers: () =>
       Object.entries(members).map(([userId, memberName]) => ({ userId, name: memberName })),
     getMembers: () =>

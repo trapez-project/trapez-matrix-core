@@ -78,6 +78,11 @@ export interface MatrixRoom {
   memberCount: number
   dmPeerUserId?: string
   isGroupDm?: boolean
+  /**
+   * The conversation a person has with nobody but themselves. Set only while
+   * nobody else is in it or invited to it.
+   */
+  isSelf?: boolean
   isPrivate?: boolean
   /**
    * Whether the homeserver holds this room's messages as ciphertext.
